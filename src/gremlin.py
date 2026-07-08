@@ -85,6 +85,7 @@ class GUI:
 		subprocess.Popen( 'export ARDUINO_DIRECTORIES_DATA=%s'% self.path, shell=True )
 		path_string = "Arduino folder is %s" % self.path
 		self.builder.get_object('toolpath_directory_label').set_label(path_string)
+		self.folder_path = config['paths'].get('filepath', os.path.expanduser('~'))
 		self.populate_sketch_menu()
 		GLib.idle_add(self.populate_examples )
 		self.populate_ports()
@@ -343,6 +344,7 @@ class GUI:
 												Gtk.ResponseType.CANCEL,
 												Gtk.STOCK_SAVE, 
 												Gtk.ResponseType.ACCEPT))
+			file_save_as.set_current_folder(self.folder_path)
 			file_save_as.set_current_name("untitled.hex")
 			result = file_save_as.run()
 			if result == Gtk.ResponseType.ACCEPT:
@@ -468,17 +470,18 @@ class GUI:
 		subprocess.Popen("./src/main.py")
 
 	def file_open (self, menuitem):
-		file_open = self.builder.get_object('filechooserdialog1')	#File > Open 
-		file_open.select_filename(self.filename)
+		file_open = self.builder.get_object('filechooserdialog1')	#File > Open
+		file_open.set_current_folder(self.folder_path)
+		if self.filename != "./untitled.gremlin" and os.path.exists(self.filename):
+			file_open.select_filename(self.filename)
 		result = file_open.run()
 		if result == Gtk.ResponseType.ACCEPT:
 			file_ = file_open.get_filename()
 			subprocess.Popen(["./src/main.py", file_])
 		file_open.hide()
 
+
 	def load_code_from_file (self):
-		if os.path.exists(self.filename):
-			self.folder_path = os.path.dirname(os.path.abspath(self.filename))
 		if self.filename.endswith('.gremlin') == True:
 			self.builder.get_object('radiobutton2').set_active(True)
 		else:
@@ -515,7 +518,9 @@ class GUI:
 		
 	def file_save_as (self, menuitem = None):
 		file_save_as = self.builder.get_object('filechooserdialog2')	#File > Save As
-		file_save_as.select_filename(self.filename)
+		file_save_as.set_current_folder(self.folder_path)
+		if self.filename != "./untitled.gremlin" and os.path.exists(self.filename):
+			file_save_as.select_filename(self.filename)
 		file_save_as.set_keep_above(True)
 		result = file_save_as.run()
 		if result == Gtk.ResponseType.ACCEPT:

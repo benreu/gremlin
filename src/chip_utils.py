@@ -18,6 +18,7 @@
 from gi.repository import Gtk, GLib, Gdk, Vte
 import xml.etree.ElementTree as xml
 import configparser
+import os
 
 UI_FILE = "src/chip_utils.ui"
 
@@ -362,6 +363,7 @@ class GUI:
 		
 	def save_as_file (self):
 		dialog = self.builder.get_object('file_save_dialog')
+		dialog.set_current_folder (self.main.folder_path)
 		if self.file_name:
 			dialog.set_filename(self.file_name)
 		result = dialog.run()
