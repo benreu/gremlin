@@ -76,6 +76,13 @@ class GUI:
 		self.builder.get_object('scrolledwindow2').add(self.terminal)
 		self.window.show_all()
 		config = configparser.ConfigParser()
+		if not os.path.exists('./preferences.ini'):
+			config['paths'] = {
+				'toolpath': os.path.expanduser('~/arduino'),
+				'filepath': os.path.expanduser('~'),
+			}
+			with open('./preferences.ini', 'w') as f:
+				config.write(f)
 		config.read('./preferences.ini')
 		self.path = config['paths']['toolpath']
 		if not os.path.exists(self.path):

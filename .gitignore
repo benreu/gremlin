@@ -16,3 +16,4 @@ autom4te.cache
 /configure
 /Makecache
 /.buildconfig
+/preferences.ini
