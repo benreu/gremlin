@@ -54,6 +54,9 @@ def create_arduino_file (textbuffer, file_):
 			elif line.startswith("bool "):
 				tabs = 0
 				line = line.replace(":", "{")
+			elif line.startswith("float "):
+				tabs = 0
+				line = line.replace(":", "{")
 			elif line.startswith("long "):
 				tabs = 0
 				line = line.replace(":", "{")
