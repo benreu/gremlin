@@ -305,13 +305,12 @@
                                     <property name="orientation">vertical</property>
                                     <child>
                                       <object class="GtkButton">
-                                        <property name="label" translatable="yes">_Read (F2)</property>
+                                        <property name="label" translatable="yes">_Read</property>
                                         <property name="visible">True</property>
                                         <property name="can-focus">True</property>
                                         <property name="receives-default">True</property>
                                         <property name="use-underline">True</property>
                                         <signal name="clicked" handler="read_chip_project_clicked" swapped="no"/>
-                                        <accelerator key="F2" signal="clicked"/>
                                       </object>
                                       <packing>
                                         <property name="expand">False</property>
@@ -339,13 +338,27 @@
                                       <object class="GtkLabel">
                                         <property name="visible">True</property>
                                         <property name="can-focus">False</property>
-                                        <property name="label" translatable="yes">Note: this will affect all
-info on this window.</property>
+                                        <property name="label" translatable="yes">Successful write count</property>
                                       </object>
                                       <packing>
                                         <property name="expand">False</property>
                                         <property name="fill">True</property>
                                         <property name="position">2</property>
+                                      </packing>
+                                    </child>
+                                    <child>
+                                      <object class="GtkButton" id="write_success_count">
+                                        <property name="label" translatable="yes">0</property>
+                                        <property name="visible">True</property>
+                                        <property name="can-focus">True</property>
+                                        <property name="receives-default">True</property>
+                                        <property name="tooltip-text" translatable="yes">Click to reset the count</property>
+                                        <signal name="clicked" handler="write_success_count_clicked" swapped="no"/>
+                                      </object>
+                                      <packing>
+                                        <property name="expand">False</property>
+                                        <property name="fill">True</property>
+                                        <property name="position">3</property>
                                       </packing>
                                     </child>
                                   </object>
@@ -356,7 +369,7 @@ info on this window.</property>
                               <object class="GtkLabel">
                                 <property name="visible">True</property>
                                 <property name="can-focus">False</property>
-                                <property name="label" translatable="yes">Chip</property>
+                                <property name="label" translatable="yes">Chip (all data)</property>
                                 <attributes>
                                   <attribute name="weight" value="bold"/>
                                 </attributes>

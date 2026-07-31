@@ -26,6 +26,7 @@ class GUI:
 	file_name = None
 	populating = False
 	clock_combo_changed = False
+	write_success_count = 0
 	
 	def __init__(self, main ):
 
@@ -384,6 +385,8 @@ class GUI:
 		if result != Gtk.ResponseType.ACCEPT:
 			return
 		self.file_name = dialog.get_filename()
+		self.write_success_count = 0
+		self.builder.get_object('write_success_count').set_label('0')
 		config = configparser.ConfigParser()
 		try:
 			config.read(self.file_name)
@@ -666,7 +669,13 @@ class GUI:
 		if result != 0:
 			self.show_message ("Write failed! Check output.")
 		else:
+			self.write_success_count += 1
+			self.builder.get_object('write_success_count').set_label(str(self.write_success_count))
 			self.show_success()
+
+	def write_success_count_clicked (self, button):
+		self.write_success_count = 0
+		button.set_label("0")
 
 	def reset_terminal(self):
 		self.main.check_work_dir()
