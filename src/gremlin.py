@@ -644,8 +644,12 @@ class GUI:
 		self.delete_event()
 
 	def recent_chooser_activated (self, recent_chooser):
-		file_ = recent_chooser.get_current_uri()
-		file_ = file_.replace('%20', ' ').replace('file://', '')
+		uri = recent_chooser.get_current_uri()
+		try:
+			file_ = GLib.filename_from_uri(uri)[0]
+		except GLib.Error:
+			self.show_message("Cannot open %s" % uri)
+			return
 		subprocess.Popen(["./src/main.py", file_])
 
 	def functions_toggled (self, check_menuitem):

@@ -63,9 +63,6 @@
       <pattern>*.gremlin</pattern>
     </patterns>
   </object>
-  <object class="GtkRecentManager" id="recentmanager1">
-    <property name="filename">/home/reuben/.local/share/recently-used.xbel</property>
-  </object>
   <object class="GtkWindow" id="window">
     <property name="name">window</property>
     <property name="height-request">500</property>
@@ -686,7 +683,6 @@
                 <property name="filter">recentfilter1</property>
                 <property name="limit">20</property>
                 <property name="local-only">False</property>
-                <property name="recent-manager">recentmanager1</property>
                 <property name="show-icons">False</property>
                 <property name="show-not-found">False</property>
                 <property name="show-tips">True</property>
