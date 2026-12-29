@@ -314,7 +314,7 @@ class Menus(GuiTestCase):
 	def test_view_parsed_code(self):
 		self.gui.source_buffer.set_text('void loop():\n\tx()')
 		self.get('menuitem3').activate()
-		self.assertEqual(self.window_text('Parsed code'), 'void loop(){\n\tx();\n}\n')
+		self.assertEqual(self.window_text('Parsed code'), 'void loop() {\n\tx(); }\n')
 		self.get('radiobutton1').set_active(True)	# Arduino
 		self.get('menuitem3').activate()
 		status = self.get('statusbar1').get_message_area().get_children()[0].get_text()

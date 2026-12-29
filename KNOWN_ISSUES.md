@@ -1,7 +1,8 @@
 # Known issues
 
 From a review of the whole code base on 2026-12-29. The problems that could damage
-a chip and the broken menu items are fixed, see the git history.
+a chip, the broken menu items and the Gremlin syntax converter are fixed, see the
+git history.
 
 The chip window was tried on an ATmega328P with an AVRISP mkII: info, reading
 everything, verifying flash and fuses, and writing the whole chip as a dry run
@@ -30,23 +31,6 @@ after an unindented `return` inserts `retur`. Lines that merely start with `pass
 or `break` (`passed = true`) are unindented. The Backspace code never runs
 (`Backspace` should be `BackSpace`) and calls a method that does not exist.
 
-## P: Gremlin syntax
-
-Each of these is valid-looking code that is converted wrongly or rejected.
-
-| ID | Problem |
-| --- | --- |
-| P1 **T** | Strings containing `:`, `//` or `#` lose their semicolon: `Serial.println("Temp: ")` does not compile. A brace in a string adds or removes a closing brace. |
-| P2 **T** | An empty line or an unindented comment inside a function ends the function. The next line reports an indentation error. |
-| P3 **T** | Functions can only return `void`, `int`, `bool`, `float` or `long`. |
-| P4 **T** | `switch`, `case` and `? :` are not supported. `struct`, `class` and `enum` blocks are not either *(from reading)*. |
-| P5 **T** | Every `:` on a line is replaced, including those in comments and in `':'`. Names ending in `for`, `if` or `while` can be mistaken for keywords. |
-| P6 **T** | `/* */` comments with indented lines containing `:` are rejected. |
-| P7 | Statements cannot span several lines. |
-
-Most of these have the same cause: the parser searches raw text. Separating
-strings and comments from code first would solve P1, P5 and P6 together.
-
 ## Missing features
 
 - Sending on the serial monitor (the button says "Send (to be done)"), and more
@@ -56,7 +40,6 @@ strings and comments from code first would solve P1, P5 and P6 together.
 - Boards from other packages, only IDs starting with `arduino` are listed
 - More programmers, for example USBasp and Arduino as ISP
 - A cancel button for compile and upload
-- Compiler errors that lead to the right line in the Gremlin source
 - Opening and saving `.hex` files in the chip window, not only `.gcp`
 - Installing libraries and boards
 - A warning before Export hex overwrites a file, and when a file changed on disk
