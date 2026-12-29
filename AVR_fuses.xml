@@ -241,9 +241,9 @@
         <Setting bin="111101" caption="Low power crystal oscillator 8-16mhz, BOD enabled" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="0" Fuse5="1"/>
         <Setting bin="111110" caption="Low power crystal oscillator 8-16mhz, fast rising" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="1" Fuse5="0"/>
         <Setting bin="111111" caption="Low power crystal oscillator 8-16mhz, slowly rising" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="1" Fuse5="1"/>
-        <Setting bin="001001" caption="Internal RC, BOD enabled" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="0"/>
-        <Setting bin="001010" caption="Internal RC, fast rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="1"/>
-        <Setting bin="001011" caption="Internal RC, slowly rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="1" Fuse5="0"/>
+        <Setting bin="001000" caption="Internal RC, BOD enabled" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="0"/>
+        <Setting bin="001001" caption="Internal RC, fast rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="1"/>
+        <Setting bin="001010" caption="Internal RC, slowly rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="1" Fuse5="0"/>
      </ClockSelection>
 
     </AVR>
@@ -297,9 +297,9 @@
         <Setting bin="111101" caption="Low power crystal oscillator 8-16mhz, BOD enabled" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="0" Fuse5="1"/>
         <Setting bin="111110" caption="Low power crystal oscillator 8-16mhz, fast rising" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="1" Fuse5="0"/>
         <Setting bin="111111" caption="Low power crystal oscillator 8-16mhz, slowly rising" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="1" Fuse5="1"/>
-        <Setting bin="001001" caption="Internal RC, BOD enabled" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="0"/>
-        <Setting bin="001010" caption="Internal RC, fast rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="1"/>
-        <Setting bin="001011" caption="Internal RC, slowly rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="1" Fuse5="0"/>
+        <Setting bin="001000" caption="Internal RC, BOD enabled" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="0"/>
+        <Setting bin="001001" caption="Internal RC, fast rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="1"/>
+        <Setting bin="001010" caption="Internal RC, slowly rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="1" Fuse5="0"/>
      </ClockSelection>
 
     </AVR>
@@ -354,9 +354,9 @@
         <Setting bin="111101" caption="Low power crystal oscillator 8-16mhz, BOD enabled" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="0" Fuse5="1"/>
         <Setting bin="111110" caption="Low power crystal oscillator 8-16mhz, fast rising" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="1" Fuse5="0"/>
         <Setting bin="111111" caption="Low power crystal oscillator 8-16mhz, slowly rising" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="1" Fuse5="1"/>
-        <Setting bin="001001" caption="Internal RC, BOD enabled" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="0"/>
-        <Setting bin="001010" caption="Internal RC, fast rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="1"/>
-        <Setting bin="001011" caption="Internal RC, slowly rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="1" Fuse5="0"/>
+        <Setting bin="001000" caption="Internal RC, BOD enabled" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="0"/>
+        <Setting bin="001001" caption="Internal RC, fast rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="1"/>
+        <Setting bin="001010" caption="Internal RC, slowly rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="1" Fuse5="0"/>
      </ClockSelection>
 
     </AVR>
@@ -610,9 +610,9 @@
         <Setting bin="111101" caption="Low power crystal oscillator 8-16mhz, BOD enabled" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="0" Fuse5="1"/>
         <Setting bin="111110" caption="Low power crystal oscillator 8-16mhz, fast rising" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="1" Fuse5="0"/>
         <Setting bin="111111" caption="Low power crystal oscillator 8-16mhz, slowly rising" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="1" Fuse5="1"/>
-        <Setting bin="001001" caption="Internal RC, BOD enabled" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="0"/>
-        <Setting bin="001010" caption="Internal RC, fast rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="1"/>
-        <Setting bin="001011" caption="Internal RC, slowly rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="1" Fuse5="0"/>
+        <Setting bin="001000" caption="Internal RC, BOD enabled" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="0"/>
+        <Setting bin="001001" caption="Internal RC, fast rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="1"/>
+        <Setting bin="001010" caption="Internal RC, slowly rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="1" Fuse5="0"/>
      </ClockSelection>
 
     </AVR>
@@ -668,9 +668,9 @@
         <Setting bin="111101" caption="Low power crystal oscillator 8-16mhz, BOD enabled" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="0" Fuse5="1"/>
         <Setting bin="111110" caption="Low power crystal oscillator 8-16mhz, fast rising" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="1" Fuse5="0"/>
         <Setting bin="111111" caption="Low power crystal oscillator 8-16mhz, slowly rising" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="1" Fuse5="1"/>
-        <Setting bin="001001" caption="Internal RC, BOD enabled" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="0"/>
-        <Setting bin="001010" caption="Internal RC, fast rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="1"/>
-        <Setting bin="001011" caption="Internal RC, slowly rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="1" Fuse5="0"/>
+        <Setting bin="001000" caption="Internal RC, BOD enabled" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="0"/>
+        <Setting bin="001001" caption="Internal RC, fast rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="1"/>
+        <Setting bin="001010" caption="Internal RC, slowly rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="1" Fuse5="0"/>
      </ClockSelection>
 
     </AVR>
@@ -724,9 +724,9 @@
         <Setting bin="111101" caption="Low power crystal oscillator 8-16mhz, BOD enabled" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="0" Fuse5="1"/>
         <Setting bin="111110" caption="Low power crystal oscillator 8-16mhz, fast rising" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="1" Fuse5="0"/>
         <Setting bin="111111" caption="Low power crystal oscillator 8-16mhz, slowly rising" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="1" Fuse5="1"/>
-        <Setting bin="001001" caption="Internal RC, BOD enabled" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="0"/>
-        <Setting bin="001010" caption="Internal RC, fast rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="1"/>
-        <Setting bin="001011" caption="Internal RC, slowly rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="1" Fuse5="0"/>
+        <Setting bin="001000" caption="Internal RC, BOD enabled" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="0"/>
+        <Setting bin="001001" caption="Internal RC, fast rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="1"/>
+        <Setting bin="001010" caption="Internal RC, slowly rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="1" Fuse5="0"/>
      </ClockSelection>
 
     </AVR>
@@ -983,9 +983,9 @@
         <Setting bin="111101" caption="Low power crystal oscillator 8-16mhz, BOD enabled" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="0" Fuse5="1"/>
         <Setting bin="111110" caption="Low power crystal oscillator 8-16mhz, fast rising" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="1" Fuse5="0"/>
         <Setting bin="111111" caption="Low power crystal oscillator 8-16mhz, slowly rising" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="1" Fuse5="1"/>
-        <Setting bin="001001" caption="Internal RC, BOD enabled" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="0"/>
-        <Setting bin="001010" caption="Internal RC, fast rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="1"/>
-        <Setting bin="001011" caption="Internal RC, slowly rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="1" Fuse5="0"/>
+        <Setting bin="001000" caption="Internal RC, BOD enabled" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="0"/>
+        <Setting bin="001001" caption="Internal RC, fast rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="1"/>
+        <Setting bin="001010" caption="Internal RC, slowly rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="1" Fuse5="0"/>
      </ClockSelection>
 
     </AVR>
@@ -1042,9 +1042,9 @@
         <Setting bin="111101" caption="Low power crystal oscillator 8-16mhz, BOD enabled" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="0" Fuse5="1"/>
         <Setting bin="111110" caption="Low power crystal oscillator 8-16mhz, fast rising" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="1" Fuse5="0"/>
         <Setting bin="111111" caption="Low power crystal oscillator 8-16mhz, slowly rising" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="1" Fuse5="1"/>
-        <Setting bin="001001" caption="Internal RC, BOD enabled" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="0"/>
-        <Setting bin="001010" caption="Internal RC, fast rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="1"/>
-        <Setting bin="001011" caption="Internal RC, slowly rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="1" Fuse5="0"/>
+        <Setting bin="001000" caption="Internal RC, BOD enabled" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="0"/>
+        <Setting bin="001001" caption="Internal RC, fast rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="1"/>
+        <Setting bin="001010" caption="Internal RC, slowly rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="1" Fuse5="0"/>
      </ClockSelection>
 
     </AVR>
@@ -1101,9 +1101,9 @@
         <Setting bin="111101" caption="Low power crystal oscillator 8-16mhz, BOD enabled" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="0" Fuse5="1"/>
         <Setting bin="111110" caption="Low power crystal oscillator 8-16mhz, fast rising" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="1" Fuse5="0"/>
         <Setting bin="111111" caption="Low power crystal oscillator 8-16mhz, slowly rising" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="1" Fuse5="1"/>
-        <Setting bin="001001" caption="Internal RC, BOD enabled" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="0"/>
-        <Setting bin="001010" caption="Internal RC, fast rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="1"/>
-        <Setting bin="001011" caption="Internal RC, slowly rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="1" Fuse5="0"/>
+        <Setting bin="001000" caption="Internal RC, BOD enabled" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="0"/>
+        <Setting bin="001001" caption="Internal RC, fast rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="1"/>
+        <Setting bin="001010" caption="Internal RC, slowly rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="1" Fuse5="0"/>
      </ClockSelection>
 
     </AVR>
@@ -1160,9 +1160,9 @@
         <Setting bin="111101" caption="Low power crystal oscillator 8-16mhz, BOD enabled" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="0" Fuse5="1"/>
         <Setting bin="111110" caption="Low power crystal oscillator 8-16mhz, fast rising" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="1" Fuse5="0"/>
         <Setting bin="111111" caption="Low power crystal oscillator 8-16mhz, slowly rising" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="1" Fuse5="1"/>
-        <Setting bin="001001" caption="Internal RC, BOD enabled" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="0"/>
-        <Setting bin="001010" caption="Internal RC, fast rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="1"/>
-        <Setting bin="001011" caption="Internal RC, slowly rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="1" Fuse5="0"/>
+        <Setting bin="001000" caption="Internal RC, BOD enabled" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="0"/>
+        <Setting bin="001001" caption="Internal RC, fast rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="1"/>
+        <Setting bin="001010" caption="Internal RC, slowly rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="1" Fuse5="0"/>
      </ClockSelection>
 
     </AVR>
@@ -1219,9 +1219,9 @@
         <Setting bin="111101" caption="Low power crystal oscillator 8-16mhz, BOD enabled" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="0" Fuse5="1"/>
         <Setting bin="111110" caption="Low power crystal oscillator 8-16mhz, fast rising" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="1" Fuse5="0"/>
         <Setting bin="111111" caption="Low power crystal oscillator 8-16mhz, slowly rising" Fuse4="1" Fuse3="1" Fuse2="1" Fuse1="1" Fuse6="1" Fuse5="1"/>
-        <Setting bin="001001" caption="Internal RC, BOD enabled" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="0"/>
-        <Setting bin="001010" caption="Internal RC, fast rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="1"/>
-        <Setting bin="001011" caption="Internal RC, slowly rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="1" Fuse5="0"/>
+        <Setting bin="001000" caption="Internal RC, BOD enabled" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="0"/>
+        <Setting bin="001001" caption="Internal RC, fast rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="0" Fuse5="1"/>
+        <Setting bin="001010" caption="Internal RC, slowly rising" Fuse4="0" Fuse3="0" Fuse2="1" Fuse1="0" Fuse6="1" Fuse5="0"/>
      </ClockSelection>
 
     </AVR>

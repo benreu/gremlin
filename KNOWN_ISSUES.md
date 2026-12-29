@@ -12,7 +12,6 @@ board was touched. **T** means there is a test marked `@known_bug('ID')`.
 | --- | --- | --- |
 | H1 **T** | Clicking Upload twice while the code is not compiled uploads **forever**. The second click overwrites `handler_id`, so the first `child-exited` handler is never disconnected and starts a new upload after every upload. It stops only on an error or when Gremlin closes, and wears out the flash. | `gremlin.py:283`, `gremlin.py:453` |
 | H2 **T** | A fuse value typed as hex is ignored unless Enter is pressed. The window shows the typed value, the old one is written. Save stores the typed value, so the file and the chip differ. | `chip_utils.py:643`, `chip_utils.py:446` |
-| H3 **T** | On 11 chips the three "Internal RC" clock settings write the start-up time (SUT bits) of the next one. "Slowly rising" writes `11`, which is reserved. Affected: ATmega48, 88, 168, 164, 324, 644P, 640, 1280, 1281, 2560, 2561. ATmega328P and ATtiny45 are correct. | `bin` in `AVR_fuses.xml` |
 | H4 | Closing the chip window or quitting during a write kills `avrdude` half way, without a warning. | `chip_utils.py:353`, `gremlin.py:660` |
 | H5 **T** | Fuse boxes the selected chip does not have keep the previous chip's values and are still written. ATmega8, 16, 32, 8515, 8535, ATtiny13 and 26 have no `efuse`. ATtiny12 and 15 have a single `fuse` byte that is ignored completely, so the window shows another chip's fuses. | `chip_utils.py:81`, `chip_utils.py:643` |
 | H6 **T** | Without a selected chip, operations run with `-p None`. | `chip_utils.py:348` |
