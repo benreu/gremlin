@@ -28,7 +28,8 @@ xvfb-run -a python3 -m unittest discover -s tests     # everything, about 30 s
 (cd tests
 xvfb-run -a python3 -m unittest test_parser test_static &
 xvfb-run -a python3 -m unittest test_gui.MainWindow &
-xvfb-run -a python3 -m unittest test_gui.Menus test_gui.Closing &
+xvfb-run -a python3 -m unittest test_gui.Menus &
+xvfb-run -a python3 -m unittest test_gui.Closing &
 xvfb-run -a python3 -m unittest test_gui.ChipWindow &
 xvfb-run -a python3 -m unittest test_gui.ChipFuses &
 wait)
@@ -48,7 +49,7 @@ There is no build step, linter or CI. Packages are listed in `README`.
 | `src/chip_utils.py` | Chip window: flash, EEPROM, fuses, lock bits, `.gcp` files |
 | `src/serial_window.py` | Serial monitor (receive only) |
 | `src/view_log.py` | Shows `log.txt`, which only `run.sh` writes |
-| `src/preferences.py` | Unfinished and disabled, see B8 in `KNOWN_ISSUES.md` |
+| `src/preferences.py` | Reads and writes `preferences.ini`, and the dialog for it |
 | `src/*.ui` | Glade files, one per window |
 | `AVR_fuses.xml` | Fuse bits, clock and brown-out settings per chip |
 | `arduino.lang` | Syntax highlighting, has to be installed by hand |
@@ -87,9 +88,8 @@ There is no build step, linter or CI. Packages are listed in `README`.
 - **Two encodings per clock setting** in `AVR_fuses.xml`: `bin` is CKSEL3..0,
   SUT1, SUT0 and is what gets written. `Fuse1`..`Fuse6` is CKSEL0..3, SUT0, SUT1
   and is used to recognise the setting. They have to agree.
-- **`ARDUINO_DIRECTORIES_DATA`** in `gremlin.py` is exported in a child shell, so
-  it does nothing. Do not "repair" it: `arduino-cli` would then stop looking in
-  `~/.arduino15` and the board list would be empty. Delete the line instead.
+- **Do not set `ARDUINO_DIRECTORIES_DATA`** to the toolpath for `arduino-cli`. It
+  would stop looking in `~/.arduino15` and the board list would be empty.
 - **Only one program may run in a terminal at a time.** In the main window check
   `is_busy()`, in the chip window `prepare()`. Start programs with `run()`, never
   with `spawn_async()` directly. Overlapping programs once made Gremlin upload in an endless loop.

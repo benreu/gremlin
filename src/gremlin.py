@@ -18,13 +18,13 @@ gi.require_version('Gtk', '3.0')
 gi.require_version('GtkSource', '3.0')
 gi.require_version('Vte', '2.91')
 from gi.repository import Gtk, Gio, Gdk, GtkSource, GObject, GLib, Vte
-import os, sys, subprocess, re, configparser, glob, shutil, threading
+import os, sys, subprocess, re, glob, shutil, threading
 from multiprocessing import Queue, Process
 from queue import Empty
 from subprocess import Popen, PIPE, STDOUT
 from datetime import datetime
 import serial
-import parser, chip_utils
+import parser, chip_utils, preferences
 
 UI_FILE = "src/gremlin.ui"
 
@@ -56,6 +56,7 @@ class GUI:
 	serial_instance = None
 	run_callback = None
 	board_tag = None
+	path = None
 	
 	def __init__(self):
 
@@ -100,27 +101,8 @@ class GUI:
 		self.terminal.connect('child-exited', self.run_finished)
 		self.builder.get_object('scrolledwindow2').add(self.terminal)
 		self.window.show_all()
-		config = configparser.ConfigParser()
-		if not os.path.exists('./preferences.ini'):
-			config['paths'] = {
-				'toolpath': os.path.expanduser('~/arduino'),
-				'filepath': os.path.expanduser('~'),
-			}
-			with open('./preferences.ini', 'w') as f:
-				config.write(f)
-		config.read('./preferences.ini')
-		self.path = config['paths']['toolpath']
-		if not os.path.exists(self.path):
-			self.show_message("Folder '%s' does not exist, \nwhich should " 
-								"contain the Arduino toolchain" % (self.path,))
-		self.exe = "%s/arduino-cli" % self.path
-		subprocess.Popen( 'export ARDUINO_DIRECTORIES_DATA=%s'% self.path, shell=True )
-		path_string = "Arduino folder is %s" % self.path
-		self.builder.get_object('toolpath_directory_label').set_label(path_string)
-		self.folder_path = config['paths'].get('filepath', os.path.expanduser('~'))
-		self.populate_sketch_menus()
+		self.load_preferences()
 		self.populate_ports()
-		self.populate_boards()
 		
 		self.passed_filename_check()
 		self.load_code_from_file()
@@ -242,9 +224,21 @@ class GUI:
 		self.search_grid.set_visible(False)
 
 	def preferences_activated (self, menuitem):
-		return
-		import preferences
+		# the new settings can change the board, see set_running()
+		if self.running_windows:
+			self.show_message('Wait until the current operation has finished')
+			return
 		preferences.PreferencesGUI(self)
+
+	def load_preferences (self):
+		previous_path = self.path
+		self.path, self.folder_path = preferences.load()
+		self.exe = "%s/arduino-cli" % self.path
+		path_string = "Arduino folder is %s" % self.path
+		self.builder.get_object('toolpath_directory_label').set_label(path_string)
+		self.populate_sketch_menus()
+		if self.path != previous_path:
+			self.populate_boards()
 
 	def serial_monitor_button_clicked (self, button):
 		if not self.com_port:
@@ -264,7 +258,16 @@ class GUI:
 			self.serial_instance.present()
 
 	def populate_boards (self):
-		output = subprocess.check_output([self.exe, "board", "listall"])
+		selected_board = self.board_tag
+		store = self.builder.get_object("arduino_store")
+		store.clear()
+		try:
+			output = subprocess.check_output([self.exe, "board", "listall"])
+		except (OSError, subprocess.CalledProcessError) as e:
+			self.show_message("The list of boards could not be loaded:\n%s\n\n"
+							"Select the folder that contains arduino-cli in "
+							"Edit > Preferences." % e)
+			return
 		for board in output.decode('utf8').split("\n"):
 			board = board.split("  ")
 			board = list(filter(None, board))
@@ -275,7 +278,9 @@ class GUI:
 				continue
 			identifier = board[1].strip(' ')
 			if identifier.startswith("arduino"):
-				self.builder.get_object("arduino_store").append([name, identifier])
+				row = store.append([name, identifier])
+				if identifier == selected_board:
+					self.builder.get_object('arduino_combo').set_active_iter(row)
 	
 	def serial_port_exists (self, port):
 		"most /dev/ttyS* are only placeholders, the kernel calls those type 0"
@@ -366,6 +371,9 @@ class GUI:
 		if self.work_dir and os.path.exists(self.work_dir):
 			shutil.rmtree(self.work_dir)
 		self.work_dir = None
+		self.check_work_dir()
+		self.code_compiled = False
+		self.board_tag = None
 		iter_ = combo.get_active_iter()
 		if iter_ == None:
 			return
@@ -373,8 +381,6 @@ class GUI:
 		self.chip_name = model[iter_][0]
 		self.board_tag = model[iter_][1]
 		self.chip_tag = '-p' + self.chip_name
-		self.check_work_dir()
-		self.code_compiled = False
 
 	def ispmkii_toggled (self, checkmenuitem):
 		if checkmenuitem.get_active() == True:

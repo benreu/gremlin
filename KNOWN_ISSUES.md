@@ -11,8 +11,6 @@ there is a test marked `@known_bug('ID')`.
 
 | ID | Problem | Where |
 | --- | --- | --- |
-| B1 | First start fails: without `arduino-cli` in `toolpath` (default `~/arduino`) an error dialog is followed by a crash. Preferences are disabled, so the path can only be set by editing `preferences.ini`. | `gremlin.py:224` |
-| B8 | Preferences return immediately. The dialog behind it reads the keys `local` and `remote`, which no longer exist. | `gremlin.py:202`, `preferences.py:33` |
 | B11 **T** | The serial monitor stops for good at the first byte that is not valid UTF-8: a wrong baud rate, or a character such as `°` split between two reads. Text with such characters is also cut short, because `insert()` gets `len(text)` instead of a byte count. | `serial_window.py:88`, `:91` |
 | B12 | The serial port stays open during an upload. An error when it is opened again afterwards is not handled *(from reading)*. | `serial_window.py:67`, `:73` |
 | B13 | View log fails when `log.txt` does not exist, which is the case unless Gremlin was started with `run.sh`. | `view_log.py:41` |
@@ -51,7 +49,6 @@ strings and comments from code first would solve P1, P5 and P6 together.
 
 ## Missing features
 
-- Preferences dialog and a first-run setup
 - Sending on the serial monitor (the button says "Send (to be done)"), and more
   baud rates than 9600, 38400 and 115200
 - Remembering the board, port and programmer

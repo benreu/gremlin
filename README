@@ -24,13 +24,8 @@ Install (Ubuntu / Mint)
    ./arduino-cli core update-index
    ./arduino-cli core install arduino:avr
 
-3. Create preferences.ini in this folder. toolpath is the folder that contains
-   arduino-cli, filepath is where your sketches are. Do this before the first
-   start, Gremlin does not start without arduino-cli.
-
-   [paths]
-   toolpath = /home/me/arduino
-   filepath = /home/me/sketches
+3. Start Gremlin (see Run) and select the folder that contains arduino-cli, and
+   the folder with your sketches, in Edit > Preferences.
 
 4. Syntax highlighting (optional):
 

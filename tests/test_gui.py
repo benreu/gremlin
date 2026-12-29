@@ -1,5 +1,6 @@
 """The real windows on top of fake tools. Needs a display: use xvfb-run."""
 import os
+import shutil
 import unittest
 from unittest import mock
 
@@ -143,17 +144,103 @@ class MainWindow(GuiTestCase):
 
 
 class Menus(GuiTestCase):
-	@known_bug('B8')
 	def test_every_menu_item_does_something(self):
 		idle = []
 		def check(menu):
 			for item in menu.get_children():
+				self.assertTrue(item.get_visible() and item.get_sensitive(), item.get_label())
 				if item.get_submenu():
 					check(item.get_submenu())
 				elif item.get_label() and not harness.has_handler(item):
 					idle.append(item.get_label())
 		check(self.get('menubar1'))
 		self.assertEqual(idle, [])
+
+	def change_preferences(self, **folders):
+		self.get('menuitem7').activate()
+		window, = [window for window in harness.Gtk.Window.list_toplevels() 
+							if window.get_title() == 'Preferences' and window.get_visible()]
+		dialog = window.get_child()
+		choosers, buttons = [], []
+		def collect(widget):
+			if isinstance(widget, harness.Gtk.FileChooserButton):
+				choosers.append(widget)
+			elif isinstance(widget, harness.Gtk.Button):
+				buttons.append(widget)
+			elif isinstance(widget, harness.Gtk.Container):
+				widget.foreach(collect)
+		collect(dialog)
+		for chooser in choosers:
+			name = harness.Gtk.Buildable.get_name(chooser).split('_')[0]
+			if name in folders:
+				chooser.set_filename(folders[name])
+				self.assertTrue(pump_until(lambda: chooser.get_filename() == folders[name]))
+		save, = [button for button in buttons if button.get_label() == 'gtk-save']
+		save.clicked()
+
+	def restore_preferences(self):
+		with open('preferences.ini') as f:
+			content = f.read()
+		def restore():
+			with open('preferences.ini', 'w') as f:
+				f.write(content)
+		self.addCleanup(restore)
+
+	def test_preferences_change_the_sketches_folder(self):
+		self.restore_preferences()
+		self.select_board()
+		folder = os.path.join(harness.SANDBOX, 'other')
+		os.makedirs(folder, exist_ok = True)
+		open(folder + '/x.gremlin', 'w').close()
+		self.change_preferences(filepath = folder)
+		labels = lambda: [item.get_label() for item in self.get('menu5').get_children()]
+		pump_until(lambda: labels() == ['x'])
+		self.assertEqual(labels(), ['x'])
+		self.assertEqual(self.gui.board_tag, 'arduino:avr:uno')
+		with open('preferences.ini') as f:
+			self.assertEqual(f.read(), '[paths]\ntoolpath = %s\nfilepath = %s\n\n' % (harness.TOOLS, folder))
+
+	def test_preferences_change_the_arduino_folder(self):
+		self.restore_preferences()
+		self.select_board()
+		empty = os.path.join(harness.SANDBOX, 'empty')
+		os.makedirs(empty, exist_ok = True)
+		self.change_preferences(toolpath = empty)
+		self.assertIn('Edit > Preferences', harness.messages[0])
+		self.assertEqual(len(self.get('arduino_store')), 0)
+		self.assertIsNone(self.gui.board_tag)
+		self.assertTrue(os.path.isdir(self.gui.work_dir + '/sketch'))
+		self.change_preferences(toolpath = harness.TOOLS)
+		self.assertEqual(len(self.get('arduino_store')), 1)
+		self.assertEqual(len(harness.messages), 1)
+
+	def test_selected_board_stays_when_the_new_folder_has_it(self):
+		self.restore_preferences()
+		self.select_board()
+		copy = os.path.join(harness.SANDBOX, 'copy')
+		if not os.path.exists(copy):
+			os.symlink(harness.TOOLS, copy)
+		self.change_preferences(toolpath = copy)
+		self.assertEqual(self.gui.board_tag, 'arduino:avr:uno')
+		self.assertEqual(self.gui.exe, copy + '/arduino-cli')
+
+	def test_preferences_wait_for_a_running_program(self):
+		self.select_board()
+		self.gui.compile_clicked(None)
+		self.gui.preferences_activated(None)
+		self.assertEqual(harness.messages, ['Wait until the current operation has finished'])
+		self.assertTrue(pump_until(lambda: not self.gui.running_windows))
+
+	def test_first_start_without_preferences_or_arduino_cli(self):
+		self.restore_preferences()
+		os.remove('preferences.ini')
+		with mock.patch.dict(os.environ, HOME = '/nonexistent'):
+			gui = gremlin.GUI()
+		self.addCleanup(gui.window.destroy)
+		self.addCleanup(shutil.rmtree, gui.work_dir)
+		self.assertEqual(len(harness.messages), 1)
+		self.assertIn('/nonexistent/arduino/arduino-cli', harness.messages[0])
+		self.assertFalse(os.path.exists('preferences.ini'))
 
 	def test_sketches_and_examples_open_in_a_new_window(self):
 		cases = (

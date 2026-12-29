@@ -283,9 +283,8 @@
                         </child>
                         <child>
                           <object class="GtkMenuItem" id="menuitem7">
-                            <property name="sensitive">False</property>
+                            <property name="visible">True</property>
                             <property name="can-focus">False</property>
-                            <property name="no-show-all">True</property>
                             <property name="label" translatable="yes">Preferences</property>
                             <property name="use-underline">True</property>
                             <signal name="activate" handler="preferences_activated" swapped="no"/>
@@ -311,6 +310,7 @@
                             <property name="can-focus">False</property>
                             <property name="label" translatable="yes">Toolpath directory</property>
                             <property name="use-underline">True</property>
+                            <signal name="activate" handler="preferences_activated" swapped="no"/>
                           </object>
                         </child>
                         <child>
