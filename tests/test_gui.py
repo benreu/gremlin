@@ -124,12 +124,12 @@ class MainWindow(GuiTestCase):
 		pump_until(calls, 300)
 		self.assertEqual(calls(), [])
 
-	@known_bug('B14')
-	def test_open_file_with_one_word_comment_containing_a_colon(self):
+	def test_only_functions_are_listed(self):
 		self.gui.filename = os.path.join(harness.SANDBOX, 'todo.gremlin')
 		with open(self.gui.filename, 'w') as f:
-			f.write('//TODO:\nvoid setup():\n\tx()\n')
+			f.write('//TODO:\n// see: x\nhttp://x.org\npublic:\n\nvoid setup ():\n\tx()\n')
 		self.gui.load_code_from_file()
+		self.assertEqual([tuple(row) for row in self.get('function_store')], [('setup', 5)])
 
 	@known_bug('B11')
 	def test_serial_monitor_survives_a_split_character(self):

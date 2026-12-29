@@ -729,10 +729,11 @@ class GUI:
 		end_iter = self.source_buffer.get_end_iter()
 		text = self.source_buffer.get_text(start_iter, end_iter, True)
 		for index, row in enumerate(text.split('\n')):
-			comment = row.find('//')
-			if row[0:1] != '\t' and row[0:1] != ' ' and ':' in row:
-				function = row.split()[1]
-				store.append([function, index])
+			code = row.split('//')[0]
+			if code[0:1] not in ('', '\t', ' ') and ':' in code:
+				words = code.split()
+				if len(words) > 1: # return type and name
+					store.append([words[1], index])
 
 	def function_row_activated (self, treeview, path, treeview_column):
 		store = treeview.get_model()

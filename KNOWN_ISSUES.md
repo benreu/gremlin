@@ -13,7 +13,6 @@ there is a test marked `@known_bug('ID')`.
 | --- | --- | --- |
 | B11 **T** | The serial monitor stops for good at the first byte that is not valid UTF-8: a wrong baud rate, or a character such as `°` split between two reads. Text with such characters is also cut short, because `insert()` gets `len(text)` instead of a byte count. | `serial_window.py:88`, `:91` |
 | B12 | The serial port stays open during an upload. An error when it is opened again afterwards is not handled *(from reading)*. | `serial_window.py:67`, `:73` |
-| B14 **T** | A file with an unindented one-word line containing `:` (`//TODO:`, `public:`) stops Gremlin from starting, or breaks after saving. Comments containing `:` show up as functions. | `gremlin.py:675` |
 | B15 | After a file fails to open, undo no longer works in that window. | `gremlin.py:546` |
 | B17 | `run.sh` breaks on file names with spaces, on relative file names, and when started as `bash run.sh`. It creates `~/.gremlin`, which nothing uses. | `run.sh` |
 | B18 | Only 6 of 33 chips load without an error dialog: ATmega48, 88, 168, 328P, 644P and ATtiny45. 20 have no clock settings and 25 have no brown-out widgets. | `chip_utils.py:136`, `:211` |
