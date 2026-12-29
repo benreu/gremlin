@@ -22,9 +22,9 @@ with `arduino-cli`, and reads and writes chips with `avrdude`.
 Run from the repository root.
 
 ```sh
-xvfb-run -a python3 -m unittest discover -s tests     # everything, about 10 s
+xvfb-run -a python3 -m unittest discover -s tests     # everything, about 30 s
 
-# the same tests in parallel
+# the same tests in parallel, about 10 s
 (cd tests
 xvfb-run -a python3 -m unittest test_parser test_static &
 xvfb-run -a python3 -m unittest test_gui.MainWindow &

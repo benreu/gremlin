@@ -1,36 +1,33 @@
 # Known issues
 
-From a review of the whole code base on 2026-12-29 (commit 072c327). Nothing here
-has been fixed yet.
+From a review of the whole code base on 2026-12-29. The problems that could damage
+a chip (H1 to H9) are fixed, see the git history. Those fixes were tested with
+fake tools only, not yet with a real programmer and chip.
 
-Issues were reproduced with fake tools unless marked *(from reading)*. No chip or
-board was touched. **T** means there is a test marked `@known_bug('ID')`.
-
-## H: can damage a chip or a board's contents
-
-| ID | Problem | Where |
-| --- | --- | --- |
+Issues were reproduced with fake tools unless marked *(from reading)*. **T** means
+there is a test marked `@known_bug('ID')`.
 
 ## B: broken or unfinished
 
 | ID | Problem | Where |
 | --- | --- | --- |
-| B1 | First start fails: without `arduino-cli` in `toolpath` (default `~/arduino`) an error dialog is followed by a crash. Preferences are disabled, so the path can only be set by editing `preferences.ini`. | `gremlin.py:218` |
-| B2 **T** | File > Quit and Ctrl+Q do nothing, `delete_event()` is called without its `window` argument. | `gremlin.py:644` |
-| B6 **T** | Sketches and Examples menu items do not open. They run `gremlin.py`, which has no `#!` line, instead of `main.py`. | `gremlin.py:717` |
-| B7 | The Sketches menu lists the toolchain folder instead of `filepath`. `rstrip('.gremlin')` also strips letters from names, `timer.gremlin` becomes `t`. | `gremlin.py:706` |
-| B8 | Preferences return immediately. The dialog behind it reads the keys `local` and `remote`, which no longer exist. | `gremlin.py:199`, `preferences.py:33` |
-| B9 **T** | Burn bootloader and Upload using programmer pass `-P -cusbtiny` for USBtinyISP. The `arduino-cli` ID is `usbtinyisp`. | `gremlin.py:331` |
-| B10 **T** | Compile, Upload using programmer and Burn bootloader fail silently when no board is selected. | `gremlin.py:446` |
+| B1 | First start fails: without `arduino-cli` in `toolpath` (default `~/arduino`) an error dialog is followed by a crash. Preferences are disabled, so the path can only be set by editing `preferences.ini`. | `gremlin.py:224` |
+| B2 **T** | File > Quit and Ctrl+Q do nothing, `delete_event()` is called without its `window` argument. | `gremlin.py:690` |
+| B6 **T** | Sketches and Examples menu items do not open. They run `gremlin.py`, which has no `#!` line, instead of `main.py`. | `gremlin.py:766` |
+| B7 | The Sketches menu lists the toolchain folder instead of `filepath`. `rstrip('.gremlin')` also strips letters from names, `timer.gremlin` becomes `t`. | `gremlin.py:755` |
+| B8 | Preferences return immediately. The dialog behind it reads the keys `local` and `remote`, which no longer exist. | `gremlin.py:202`, `preferences.py:33` |
+| B9 **T** | Burn bootloader and Upload using programmer pass `-P -cusbtiny` for USBtinyISP. The `arduino-cli` ID is `usbtinyisp`. | `gremlin.py:346` |
+| B10 **T** | Compile, Upload using programmer and Burn bootloader fail silently when no board is selected. | `gremlin.py:491` |
 | B11 **T** | The serial monitor stops for good at the first byte that is not valid UTF-8: a wrong baud rate, or a character such as `°` split between two reads. Text with such characters is also cut short, because `insert()` gets `len(text)` instead of a byte count. | `serial_window.py:88`, `:91` |
 | B12 | The serial port stays open during an upload. An error when it is opened again afterwards is not handled *(from reading)*. | `serial_window.py:67`, `:73` |
 | B13 | View log fails when `log.txt` does not exist, which is the case unless Gremlin was started with `run.sh`. | `view_log.py:41` |
-| B14 **T** | A file with an unindented one-word line containing `:` (`//TODO:`, `public:`) stops Gremlin from starting, or breaks after saving. Comments containing `:` show up as functions. | `gremlin.py:629` |
-| B15 | After a file fails to open, undo no longer works in that window. | `gremlin.py:500` |
+| B14 **T** | A file with an unindented one-word line containing `:` (`//TODO:`, `public:`) stops Gremlin from starting, or breaks after saving. Comments containing `:` show up as functions. | `gremlin.py:675` |
+| B15 | After a file fails to open, undo no longer works in that window. | `gremlin.py:546` |
 | B17 | `run.sh` breaks on file names with spaces, on relative file names, and when started as `bash run.sh`. It creates `~/.gremlin`, which nothing uses. | `run.sh` |
-| B18 | Only 6 of 33 chips load without an error dialog: ATmega48, 88, 168, 328P, 644P and ATtiny45. 20 have no clock settings and 25 have no brown-out widgets. | `chip_utils.py:121`, `:196` |
+| B18 | Only 6 of 33 chips load without an error dialog: ATmega48, 88, 168, 328P, 644P and ATtiny45. 20 have no clock settings and 25 have no brown-out widgets. | `chip_utils.py:136`, `:211` |
 | B19 | `avrdude` 7.1 has no part named ATmega164 or ATmega324 (it has ATmega164P and so on). | `AVR_fuses.xml` |
 | B20 | `custom.css` has no effect, GTK 3.20 renamed the selectors (`entry`, `textview`). | `custom.css` |
+| B21 | Writing the whole chip with an empty flash or EEPROM box passes an empty file to `avrdude`, which may stop there and leave the chip partly written. *(from reading)* | `chip_utils.py:439` |
 
 Editor details: search jumps to the next match with every letter typed.
 Replace cuts off text with non-ASCII characters. Replace all needs a selection.
