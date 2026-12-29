@@ -46,6 +46,35 @@ Run
    ./src/main.py [file]  from this folder
 
 
+Gremlin syntax
+--------------
+
+Arduino C++, except that a block starts with a colon and is indented with one
+more tab. Semicolons, and parentheses around conditions, are optional.
+
+   int limit = 100
+
+   void loop ():
+   	int reading = analogRead(A1)
+   	if reading > limit:
+   		Serial.println("too high: ")
+   	else if reading == 0: Serial.println("nothing")
+   	for int i = 0; i < 8; i++:
+   		blink(i)
+   	switch reading:
+   		case 1:
+   			blink(1)
+   			break
+   		default:
+   			blink(2)
+
+- while, do, struct, class, enum and one line blocks work the same way
+- A statement continues on the next line after an open bracket or an operator
+- Lists keep their braces: int pins[] = {2, 3, 4}
+- Preprocessor lines and comments may be indented in any way
+- Help > View parsed code shows the resulting C++
+
+
 Develop
 -------
 

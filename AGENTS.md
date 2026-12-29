@@ -68,10 +68,15 @@ There is no build step, linter or CI. Packages are listed in `README`.
   operation with `prepare()`, which picks up the current folder.
 - **Compile.** The buffer is converted (or copied, in Arduino mode) to
   `sketch/sketch.ino`, then `arduino-cli compile` runs in a VTE terminal.
-- **Gremlin syntax.** Blocks start with `:` and are indented with tabs.
-  `parser.py` adds braces, semicolons and parentheses line by line using text
-  replacement. It does not tokenize, so strings and comments can confuse it.
-  Line numbers in compiler errors refer to the converted file.
+- **Gremlin syntax.** Blocks start with `:` and are indented with tabs, see
+  `README`. `parser.convert()` first hides comments and the contents of strings
+  (`hide_text()`), joins statements that span several lines, then adds braces,
+  semicolons and parentheses. It is not a C++ parser: code it does not know is
+  passed on, and mistakes in it are left to the compiler. Mistakes in the
+  indentation raise `ParseError` with a line number.
+- **Line numbers must not change.** Closing braces go on an empty line or behind
+  the previous code, so that compiler errors show the line in the editor. The
+  only exception is a brace between two preprocessor lines, which needs a line.
 
 ## Conventions
 

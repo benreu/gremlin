@@ -5,8 +5,9 @@ a chip, the broken menu items and the Gremlin syntax converter are fixed, see th
 git history.
 
 The chip window was tried on an ATmega328P with an AVRISP mkII: info, reading
-everything, verifying flash and fuses, and writing the whole chip as a dry run
-(`avrdude -n -D`). Real writes and other chips were tested with fake tools only.
+and verifying everything, writing the flash, and writing the whole chip including
+the fuses it already had. Changing fuses, Erase and other chips were tested with
+fake tools only.
 
 Issues were reproduced with fake tools unless marked *(from reading)*. **T** means
 there is a test marked `@known_bug('ID')`.
