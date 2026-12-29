@@ -13,7 +13,6 @@ board was touched. **T** means there is a test marked `@known_bug('ID')`.
 | H2 **T** | A fuse value typed as hex is ignored unless Enter is pressed. The window shows the typed value, the old one is written. Save stores the typed value, so the file and the chip differ. | `chip_utils.py:643`, `chip_utils.py:446` |
 | H4 | Closing the chip window or quitting during a write kills `avrdude` half way, without a warning. | `chip_utils.py:353`, `gremlin.py:660` |
 | H5 **T** | Fuse boxes the selected chip does not have keep the previous chip's values and are still written. ATmega8, 16, 32, 8515, 8535, ATtiny13 and 26 have no `efuse`. ATtiny12 and 15 have a single `fuse` byte that is ignored completely, so the window shows another chip's fuses. | `chip_utils.py:81`, `chip_utils.py:643` |
-| H6 **T** | Without a selected chip, operations run with `-p None`. | `chip_utils.py:348` |
 | H9 | "Write" for the whole chip also writes fuses and lock bits, without asking. Only Erase asks. *(from reading)* | `chip_utils.py:469` |
 
 ## B: broken or unfinished
@@ -22,9 +21,6 @@ board was touched. **T** means there is a test marked `@known_bug('ID')`.
 | --- | --- | --- |
 | B1 | First start fails: without `arduino-cli` in `toolpath` (default `~/arduino`) an error dialog is followed by a crash. Preferences are disabled, so the path can only be set by editing `preferences.ini`. | `gremlin.py:218` |
 | B2 **T** | File > Quit and Ctrl+Q do nothing, `delete_event()` is called without its `window` argument. | `gremlin.py:644` |
-| B3 **T** | Write EEPROM never reports success or failure, its callback `self.write_eeprom` does not exist. | `chip_utils.py:546` |
-| B4 **T** | Chip info fails on current VTE, `feed_child()` takes `bytes` and no length. | `chip_utils.py:740` |
-| B5 **T** | Read flash, Erase and Info fail when they are the first action, because `work_dir` is not set. After a board change they use a deleted folder. | `chip_utils.py:485`, `:735`, `:737` |
 | B6 **T** | Sketches and Examples menu items do not open. They run `gremlin.py`, which has no `#!` line, instead of `main.py`. | `gremlin.py:717` |
 | B7 | The Sketches menu lists the toolchain folder instead of `filepath`. `rstrip('.gremlin')` also strips letters from names, `timer.gremlin` becomes `t`. | `gremlin.py:706` |
 | B8 | Preferences return immediately. The dialog behind it reads the keys `local` and `remote`, which no longer exist. | `gremlin.py:199`, `preferences.py:33` |

@@ -27,6 +27,7 @@ class GUI:
 	populating = False
 	clock_combo_changed = False
 	write_success_count = 0
+	run_callback = None
 	
 	def __init__(self, main ):
 
@@ -38,6 +39,7 @@ class GUI:
 
 		self.terminal = Vte.Terminal()
 		self.terminal.set_scroll_on_output(True)
+		self.terminal.connect('child-exited', self.run_finished)
 		self.builder.get_object('scrolledwindow').add(self.terminal)
 		self.window = self.builder.get_object('window1')
 		self.window.show_all()
@@ -352,6 +354,8 @@ class GUI:
 
 	def destroy_window (self, window):
 		self.main.chip_utils = None
+		self.run_callback = None
+		self.main.set_running(self, False)
 
 	def save_to_file_clicked (self, button):
 		if self.file_name == None:
@@ -394,10 +398,14 @@ class GUI:
 			self.show_message(e)
 			return
 		try:
-			self.chip_id = config.get("DATA", "chip_id")
-			self.builder.get_object('chip_combo').set_active_id(self.chip_id)
+			chip_id = config.get("DATA", "chip_id")
 		except Exception as e:
 			print(e)
+			chip_id = 'None'
+		if chip_id != 'None': # that was saved when no chip was selected
+			if not self.builder.get_object('chip_combo').set_active_id(chip_id):
+				self.show_message("Unknown chip '%s' in %s" % (chip_id, self.file_name))
+				return
 		if self.chip_id == None:
 			self.show_message("No chip selected, and no chip data in file")
 			return
@@ -467,28 +475,28 @@ class GUI:
 			self.show_message(e)
 
 	def write_chip_project_clicked (self, button):
-		self.reset_terminal()
+		if not self.prepare():
+			return
 		self.write_flash_to_temp_file ()
 		cmd = '%s -U flash:w:%s/flash.hex:a' % (self.main_cmd, self.work_dir)
 		self.write_eeprom_to_temp_file ()
 		cmd += ' -U eeprom:w:%s/eeprom.hex:a' % self.work_dir
 		cmd += self.get_fuses_cmd ()
-		self.run(cmd)
-		self.handler_id = self.terminal.connect("child-exited", self.write_finished)
+		self.run(cmd, self.write_finished)
 
 	def read_chip_project_clicked (self, button):
-		self.reset_terminal()
+		if not self.prepare():
+			return
 		cmd = self.main_cmd + ' -U flash:r:%s/flash.hex:i' % self.work_dir
-		self.run(cmd)
-		self.handler_id = self.terminal.connect("child-exited", self.read_flash, True)
+		self.run(cmd, lambda status: self.read_flash(status, True))
 
 	def read_flash_clicked (self, button):
+		if not self.prepare():
+			return
 		cmd = self.main_cmd + ' -U flash:r:%s/flash.hex:i' % self.work_dir
-		self.run(cmd)
-		self.handler_id = self.terminal.connect("child-exited", self.read_flash)
+		self.run(cmd, self.read_flash)
 		
-	def read_flash (self, terminal, result, project = False):
-		terminal.disconnect(self.handler_id)
+	def read_flash (self, result, project = False):
 		if result != 0:
 			self.show_message ("Read failed! Check output in terminal.")
 			return
@@ -497,62 +505,61 @@ class GUI:
 			self.builder.get_object('flash_buffer').set_text(code)
 		if project == True:
 			cmd = self.main_cmd + ' -U eeprom:r:%s/eeprom.hex:i' % self.work_dir
-			self.run(cmd)
-			self.handler_id = self.terminal.connect("child-exited", self.read_eeprom, project)
+			self.run(cmd, lambda status: self.read_eeprom(status, True))
 
 	def write_flash_to_temp_file (self):
 		"write the flash in the GUI to work_dir/flash.hex"
-		self.reset_terminal()
 		code = self.get_hexcode_fom_flash_buffer ()
 		with open(self.work_dir + '/flash.hex', 'w') as fp: 
 			fp.write(code)
 
 	def write_flash_clicked (self, button):
+		if not self.prepare():
+			return
 		self.write_flash_to_temp_file ()
 		cmd = '%s -U flash:w:%s/flash.hex:a' % (self.main_cmd, self.work_dir)
-		self.run(cmd)
-		self.handler_id = self.terminal.connect("child-exited", self.write_finished)
+		self.run(cmd, self.write_finished)
 
 	def verify_flash_clicked (self, button):
+		if not self.prepare():
+			return
 		self.write_flash_to_temp_file ()
 		cmd = '%s -U flash:v:%s/flash.hex:a' % (self.main_cmd, self.work_dir)
-		self.run(cmd)
-		self.handler_id = self.terminal.connect("child-exited", self.verify_finished)
+		self.run(cmd, self.verify_finished)
 		
-	def verify_finished (self, terminal, result):
-		terminal.disconnect(self.handler_id)
+	def verify_finished (self, result):
 		if result != 0:
 			self.show_message ("Verify failed! Check output.")
 		else:
 			self.show_success()
 
 	def verify_eeprom_clicked (self, button):
+		if not self.prepare():
+			return
 		self.write_eeprom_to_temp_file ()
 		cmd = '%s -U eeprom:v:%s/eeprom.hex:a' % (self.main_cmd, self.work_dir)
-		self.run(cmd)
-		self.handler_id = self.terminal.connect("child-exited", self.verify_finished)
+		self.run(cmd, self.verify_finished)
 
 	def write_eeprom_to_temp_file (self):
-		"write the flash in the GUI to work_dir/eeprom.hex"
-		self.reset_terminal()
+		"write the eeprom in the GUI to work_dir/eeprom.hex"
 		code = self.get_hexcode_fom_eeprom_buffer()
 		with open(self.work_dir + '/eeprom.hex', 'w') as fp: 
 			fp.write(code)
 
 	def write_eeprom_clicked (self, button):
+		if not self.prepare():
+			return
 		self.write_eeprom_to_temp_file ()
 		cmd = '%s -U eeprom:w:%s/eeprom.hex:a' % (self.main_cmd, self.work_dir)
-		self.run(cmd)
-		self.handler_id = self.terminal.connect("child-exited", self.write_eeprom)
+		self.run(cmd, self.write_finished)
 
 	def read_eeprom_clicked (self, button):
-		self.reset_terminal()
+		if not self.prepare():
+			return
 		cmd = self.main_cmd + ' -U eeprom:r:%s/eeprom.hex:i' % self.work_dir
-		self.run(cmd)
-		self.handler_id = self.terminal.connect("child-exited", self.read_eeprom)
+		self.run(cmd, self.read_eeprom)
 		
-	def read_eeprom (self, terminal, result, project = False):
-		terminal.disconnect(self.handler_id)
+	def read_eeprom (self, result, project = False):
 		if result != 0:
 			self.show_message ("Read failed! Check output.")
 			return
@@ -563,7 +570,8 @@ class GUI:
 			self.read_fuses()
 
 	def verify_fuses_clicked (self, button):
-		self.reset_terminal()
+		if not self.prepare():
+			return
 		fusebyte=0
 		for bn in range(8):
 			b=self.builder.get_object("ef"+str(bn))
@@ -585,11 +593,11 @@ class GUI:
 			fusebyte += int(not b.get_active())*pow(2,bn)
 		fusebyte += 192 # blank bits
 		cmd += ' -U lock:v:0x%02x:m' % fusebyte
-		self.run(self.main_cmd + cmd)
-		self.handler_id = self.terminal.connect("child-exited", self.verify_finished)
+		self.run(self.main_cmd + cmd, self.verify_finished)
 
 	def read_fuses_clicked (self, button):
-		self.reset_terminal()
+		if not self.prepare():
+			return
 		self.read_fuses()
 
 	def read_fuses(self):
@@ -601,11 +609,9 @@ class GUI:
 												self.work_dir, 
 												self.work_dir, 
 												self.work_dir)
-		self.run(cmd)
-		self.handler_id = self.terminal.connect("child-exited", self.show_fuses)
+		self.run(cmd, self.show_fuses)
 		
-	def show_fuses (self, terminal, result):
-		terminal.disconnect(self.handler_id)
+	def show_fuses (self, result):
 		if result != 0:
 			self.show_message ("Read failed! Check output.")
 			return
@@ -635,10 +641,10 @@ class GUI:
 				cb.set_active (not (int(lock,16)&(1<<bp)))
 
 	def write_fuses_clicked (self, button):
-		self.reset_terminal()
+		if not self.prepare():
+			return
 		cmd = self.main_cmd + self.get_fuses_cmd()
-		self.run(cmd)
-		self.handler_id = self.terminal.connect("child-exited", self.write_finished)
+		self.run(cmd, self.write_finished)
 
 	def get_fuses_cmd (self):
 		fusebyte=0
@@ -664,8 +670,7 @@ class GUI:
 		cmd += ' -U lock:w:0x%02x:m' % fusebyte
 		return cmd
 		
-	def write_finished (self, terminal, result):
-		terminal.disconnect(self.handler_id)
+	def write_finished (self, result):
 		if result != 0:
 			self.show_message ("Write failed! Check output.")
 		else:
@@ -677,11 +682,20 @@ class GUI:
 		self.write_success_count = 0
 		button.set_label("0")
 
-	def reset_terminal(self):
+	def prepare (self):
+		"""Call this first in every operation. It returns False when no
+		operation can start, otherwise the terminal and work_dir are ready."""
+		if self.chip_id == None:
+			self.show_message("Select a chip first")
+			return False
+		if self in self.main.running_windows:
+			self.show_message("Wait until avrdude has finished")
+			return False
 		self.main.check_work_dir()
 		self.work_dir = self.main.work_dir
 		self.load_main_cmd()
 		self.terminal.reset(True, True)
+		return True
 
 	def show_success (self):
 		dialog = Gtk.MessageDialog(self.window,
@@ -701,7 +715,9 @@ class GUI:
 		dialog.run()
 		dialog.destroy()
 
-	def run (self, cmd):
+	def run (self, cmd, callback, keys = None):
+		"""Run avrdude in the terminal and call callback with its exit status,
+		0 means success. keys are typed into the terminal."""
 		if self.builder.get_object('verbose_checkbutton').get_active():
 			print (cmd)
 		self.terminal.spawn_async(
@@ -714,14 +730,29 @@ class GUI:
 								None,
 								-1,
 								None,
-								self.run_callback
+								self.run_started,
+								keys
 								)
+		self.run_callback = callback
+		self.main.set_running(self, True)
 
-	def run_callback(self, terminal, pid, error):
+	def run_started (self, terminal, pid, error, keys):
 		if error != None:
 			self.show_message(error.message)
+			self.run_finished(terminal, -1)
+		elif keys != None:
+			terminal.feed_child(keys)
+
+	def run_finished (self, terminal, status):
+		callback, self.run_callback = self.run_callback, None
+		if callback == None:
+			return
+		self.main.set_running(self, False)
+		callback(status)
 
 	def erase_chip_clicked (self, button):
+		if not self.prepare():
+			return
 		dialog = Gtk.MessageDialog(self.window,
 									0,
 									Gtk.MessageType.QUESTION,
@@ -732,23 +763,20 @@ class GUI:
 		response = dialog.run()
 		dialog.destroy()
 		if response == Gtk.ResponseType.ACCEPT:
-			self.run(self.main_cmd + " -e")
+			self.run(self.main_cmd + " -e", self.erase_finished)
+
+	def erase_finished (self, result):
+		if result != 0:
+			self.show_message ("Erase failed! Check output.")
+		else:
+			self.show_success()
 
 	def info_clicked (self, button):
-		cmd = self.main_cmd + ' -t'
-		self.run(cmd)
-		self.terminal.feed_child('part\n', -1)
-		self.terminal.feed_child('sig\n', -1)
-		self.terminal.feed_child('d lfuse\n', -1)
-		self.terminal.feed_child('d hfuse\n', -1)
-		self.terminal.feed_child('d efuse\n', -1)
-		self.terminal.feed_child('quit\n', -1)
+		if not self.prepare():
+			return
+		self.run(self.main_cmd + ' -t', self.info_finished, 
+				b'part\nsig\nd lfuse\nd hfuse\nd efuse\nquit\n')
 
-
-
-
-
-
-
-
-
+	def info_finished (self, result):
+		if result != 0:
+			self.show_message ("Reading chip info failed! Check output.")

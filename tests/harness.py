@@ -46,7 +46,13 @@ for tool in ('arduino-cli', 'avrdude'):
 				'	exit 0\n'
 				'fi\n'
 				'echo "%s $*" >> "%s"\n'
-				'exit $(cat "%s")\n' % (tool, CALLS, EXIT_CODE))
+				'for argument; do case $argument in\n'
+				# avrdude -U memory:r:file:format creates the file
+				'	*:r:*) file=${argument#*:r:}; echo "${argument%%%%:*}" > "${file%%:?}" ;;\n'
+				# avrdude -t reads commands until quit
+				'	-t) while [ "$line" != quit ] && read line; do echo "typed $line" >> "%s"; done ;;\n'
+				'esac; done\n'
+				'exit $(cat "%s")\n' % (tool, CALLS, CALLS, EXIT_CODE))
 	os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
 
 os.chdir(SANDBOX)
@@ -106,11 +112,11 @@ chip_utils.GUI.show_message = lambda self, message: messages.append(str(message)
 chip_utils.GUI.show_success = lambda self: messages.append('Success')
 
 _real_run = chip_utils.GUI.run
-def _safe_run(self, cmd):
+def _safe_run(self, cmd, *args):
 	program, arguments = cmd.split(None, 1)
 	if os.path.basename(program) != 'avrdude':
 		raise AssertionError('refusing to run %r' % cmd)
-	_real_run(self, '%s/avrdude %s' % (TOOLS, arguments))
+	_real_run(self, '%s/avrdude %s' % (TOOLS, arguments), *args)
 chip_utils.GUI.run = _safe_run
 
 def _record_callback_error(type_, value, tb):

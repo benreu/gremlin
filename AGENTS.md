@@ -60,8 +60,9 @@ There is no build step, linter or CI. Packages are listed in `README`.
   `./src/main.py`. The chip window runs inside the main window's process, so
   quitting the main window ends it too.
 - **Work folder.** `check_work_dir()` creates `/tmp/inotool<date>/sketch/`.
-  Selecting another board deletes and recreates it. Chip window code must call
-  `reset_terminal()` before each operation to pick up the current folder.
+  Selecting another board deletes and recreates it, which is why the board
+  cannot be changed while a program runs. Chip window code must start every
+  operation with `prepare()`, which picks up the current folder.
 - **Compile.** The buffer is converted (or copied, in Arduino mode) to
   `sketch/sketch.ino`, then `arduino-cli compile` runs in a VTE terminal.
 - **Gremlin syntax.** Blocks start with `:` and are indented with tabs.
@@ -88,8 +89,8 @@ There is no build step, linter or CI. Packages are listed in `README`.
   it does nothing. Do not "repair" it: `arduino-cli` would then stop looking in
   `~/.arduino15` and the board list would be empty. Delete the line instead.
 - **Only one program may run in a terminal at a time.** In the main window check
-  `is_busy()` and start programs with `run()`, never with `spawn_async()`
-  directly. Overlapping programs once made Gremlin upload in an endless loop.
+  `is_busy()`, in the chip window `prepare()`. Start programs with `run()`, never
+  with `spawn_async()` directly. Overlapping programs once made Gremlin upload in an endless loop.
 - **VTE and GTK take byte lengths**, not `len(str)`. Pass `-1` for text and
   `bytes` to `feed_child()`.
 - **Exceptions in callbacks are only printed.** In a `GLib.timeout_add` callback
