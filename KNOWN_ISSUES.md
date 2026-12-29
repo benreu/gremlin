@@ -1,8 +1,11 @@
 # Known issues
 
 From a review of the whole code base on 2026-12-29. The problems that could damage
-a chip (H1 to H9) are fixed, see the git history. Those fixes were tested with
-fake tools only, not yet with a real programmer and chip.
+a chip and the broken menu items are fixed, see the git history.
+
+The chip window was tried on an ATmega328P with an AVRISP mkII: info, reading
+everything, verifying flash and fuses, and writing the whole chip as a dry run
+(`avrdude -n -D`). Real writes and other chips were tested with fake tools only.
 
 Issues were reproduced with fake tools unless marked *(from reading)*. **T** means
 there is a test marked `@known_bug('ID')`.
@@ -13,12 +16,12 @@ there is a test marked `@known_bug('ID')`.
 | --- | --- | --- |
 | B11 **T** | The serial monitor stops for good at the first byte that is not valid UTF-8: a wrong baud rate, or a character such as `°` split between two reads. Text with such characters is also cut short, because `insert()` gets `len(text)` instead of a byte count. | `serial_window.py:88`, `:91` |
 | B12 | The serial port stays open during an upload. An error when it is opened again afterwards is not handled *(from reading)*. | `serial_window.py:67`, `:73` |
-| B15 | After a file fails to open, undo no longer works in that window. | `gremlin.py:546` |
+| B15 | After a file fails to open, undo no longer works in that window. | `gremlin.py:605` |
 | B17 | `run.sh` breaks on file names with spaces, on relative file names, and when started as `bash run.sh`. It creates `~/.gremlin`, which nothing uses. | `run.sh` |
 | B18 | Only 6 of 33 chips load without an error dialog: ATmega48, 88, 168, 328P, 644P and ATtiny45. 20 have no clock settings and 25 have no brown-out widgets. | `chip_utils.py:136`, `:211` |
 | B19 | `avrdude` 7.1 has no part named ATmega164 or ATmega324 (it has ATmega164P and so on). | `AVR_fuses.xml` |
 | B20 | `custom.css` has no effect, GTK 3.20 renamed the selectors (`entry`, `textview`). | `custom.css` |
-| B22 | Examples open in place. Compiling saves the file, so changes to an example overwrite the original. | `gremlin.py`, `populate_sketch_menus()` |
+| B22 | Examples open in place. Compiling saves the file, so changes to an example overwrite the original. | `gremlin.py:818` |
 
 Editor details: search jumps to the next match with every letter typed.
 Replace cuts off text with non-ASCII characters. Replace all needs a selection.
