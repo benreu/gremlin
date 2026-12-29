@@ -1,6 +1,63 @@
-Dependencies for Gremlin without installing arduino (Mint 18)
+Gremlin
+=======
 
-gcc-avr
-avrdude
-avr-libc
-python3-serial
+A lightweight IDE for Arduino and AVR chips, written in Python and GTK 3.
+
+- Edit Arduino sketches, or use the Gremlin syntax: indentation instead of
+  braces, no semicolons (see untitled.gremlin)
+- Compile and upload with arduino-cli
+- Read, write and verify flash, EEPROM, fuses and lock bits with avrdude
+- Watch the serial port
+
+
+Install (Ubuntu / Mint)
+-----------------------
+
+1. Packages. Python 3.10 or newer is required.
+
+   sudo apt install python3-gi gir1.2-gtk-3.0 gir1.2-gtksource-3.0 \
+       gir1.2-vte-2.91 python3-serial avrdude
+
+2. Download arduino-cli (https://arduino.github.io/arduino-cli/), put it in a
+   folder of your choice, and install the AVR boards:
+
+   ./arduino-cli core update-index
+   ./arduino-cli core install arduino:avr
+
+3. Create preferences.ini in this folder. toolpath is the folder that contains
+   arduino-cli, filepath is where your sketches are. Do this before the first
+   start, Gremlin does not start without arduino-cli.
+
+   [paths]
+   toolpath = /home/me/arduino
+   filepath = /home/me/sketches
+
+4. Syntax highlighting (optional):
+
+   mkdir -p ~/.local/share/gtksourceview-3.0/language-specs
+   cp arduino.lang ~/.local/share/gtksourceview-3.0/language-specs/
+
+5. To use the serial port without root, join the dialout group and log in again:
+
+   sudo usermod -aG dialout $USER
+
+To work without arduino-cli's own compiler you also need gcc-avr and avr-libc.
+
+
+Run
+---
+
+   ./run.sh              writes its output to log.txt (Help > View log)
+   ./src/main.py [file]  from this folder
+
+
+Develop
+-------
+
+   sudo apt install xvfb
+   xvfb-run -a python3 -m unittest discover -s tests
+
+The tests use fake tools and ports, no board is needed or touched.
+AGENTS.md describes the code, KNOWN_ISSUES.md lists open bugs.
+
+License: GPL version 3 or later, see COPYING.

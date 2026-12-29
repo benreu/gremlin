@@ -1,0 +1,193 @@
+"""Drive Gremlin's windows without touching a toolchain, serial port or chip.
+
+Importing this module stubs out everything that can reach hardware, so import it
+before gremlin or chip_utils:
+
+* the working directory becomes a temporary folder with its own preferences.ini
+* arduino-cli and avrdude are replaced by a script that only logs its arguments
+* serial.Serial is replaced by FakeSerial, and one fake port is reported
+* error dialogs are collected in `messages` instead of blocking the test
+"""
+import atexit
+import glob
+import os
+import shutil
+import stat
+import sys
+import tempfile
+import traceback
+import unittest
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SANDBOX = tempfile.mkdtemp(prefix='gremlin-test-')
+TOOLS = os.path.join(SANDBOX, 'tools')
+CALLS = os.path.join(SANDBOX, 'calls.log')
+EXIT_CODE = os.path.join(SANDBOX, 'exit_code')
+FAKE_PORT = '/dev/ttyUSB0'
+
+os.environ['NO_AT_BRIDGE'] = '1'
+os.environ['GSETTINGS_BACKEND'] = 'memory'
+atexit.register(shutil.rmtree, SANDBOX, True)
+
+for name in ('src', 'custom.css', 'AVR_fuses.xml', 'untitled.gremlin'):
+	os.symlink(os.path.join(REPO, name), os.path.join(SANDBOX, name))
+os.makedirs(os.path.join(SANDBOX, 'sketches'))
+os.makedirs(os.path.join(TOOLS, 'examples'))
+with open(os.path.join(SANDBOX, 'preferences.ini'), 'w') as f:
+	f.write('[paths]\ntoolpath = %s\nfilepath = %s/sketches\n' % (TOOLS, SANDBOX))
+for tool in ('arduino-cli', 'avrdude'):
+	path = os.path.join(TOOLS, tool)
+	with open(path, 'w') as f:
+		f.write('#!/bin/bash\n'
+				'if [ "$1 $2" = "board listall" ]; then\n'
+				'	echo "Board Name     FQBN"\n'
+				'	echo "Arduino Uno     arduino:avr:uno"\n'
+				'	exit 0\n'
+				'fi\n'
+				'echo "%s $*" >> "%s"\n'
+				'exit $(cat "%s")\n' % (tool, CALLS, EXIT_CODE))
+	os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
+
+os.chdir(SANDBOX)
+sys.path.insert(0, os.path.join(REPO, 'src'))
+
+import gi
+gi.require_version('Gtk', '3.0')
+gi.require_version('GtkSource', '3.0')
+gi.require_version('Vte', '2.91')
+from gi.repository import Gtk, GLib
+import serial
+
+opened_ports = []		# every port the app tried to open
+messages = []			# text of every error dialog
+callback_errors = []	# exceptions raised inside GTK callbacks
+
+class FakeSerial:
+	def __init__(self, port = None, baudrate = 9600, *args, **kwargs):
+		opened_ports.append(port)
+		self.port = self.portstr = self.name = port
+		self.is_open = True
+		self.chunks = []
+
+	def inWaiting(self):
+		return len(self.chunks[0]) if self.chunks else 0
+
+	in_waiting = property(inWaiting)
+
+	def read(self, size = 1):
+		return self.chunks.pop(0) if self.chunks else b''
+
+	def flushInput(self):
+		pass
+
+	reset_input_buffer = flushInput
+
+	def close(self):
+		self.is_open = False
+
+serial.Serial = FakeSerial
+
+_real_glob = glob.glob
+def _fake_glob(pattern, *args, **kwargs):
+	if pattern.startswith('/dev/'):
+		return [FAKE_PORT] if pattern == '/dev/ttyUSB*' else []
+	return _real_glob(pattern, *args, **kwargs)
+glob.glob = _fake_glob
+
+import gremlin
+import chip_utils
+
+gremlin.GUI.show_message = lambda self, message: messages.append(str(message))
+chip_utils.GUI.show_message = lambda self, message: messages.append(str(message))
+chip_utils.GUI.show_success = lambda self: messages.append('Success')
+
+_real_run = chip_utils.GUI.run
+def _safe_run(self, cmd):
+	program, arguments = cmd.split(None, 1)
+	if os.path.basename(program) != 'avrdude':
+		raise AssertionError('refusing to run %r' % cmd)
+	_real_run(self, '%s/avrdude %s' % (TOOLS, arguments))
+chip_utils.GUI.run = _safe_run
+
+def _record_callback_error(type_, value, tb):
+	callback_errors.append(''.join(traceback.format_exception(type_, value, tb)))
+sys.excepthook = _record_callback_error
+
+
+def known_bug(issue):
+	"""Mark a test that fails because of `issue` in KNOWN_ISSUES.md.
+
+	Once the bug is fixed unittest reports an "unexpected success": delete the
+	decorator and the entry in KNOWN_ISSUES.md."""
+	def decorate(function):
+		function.known_issue = issue
+		return unittest.expectedFailure(function)
+	return decorate
+
+
+def pump(milliseconds = 300):
+	"run the GTK main loop for a while"
+	loop = GLib.MainLoop()
+	GLib.timeout_add(milliseconds, loop.quit)
+	loop.run()
+
+
+def pump_until(condition, timeout = 5000):
+	"run the GTK main loop until condition() is true or the time is up"
+	deadline = GLib.get_monotonic_time() + timeout * 1000
+	while not condition() and GLib.get_monotonic_time() < deadline:
+		pump(20)
+	return bool(condition())
+
+
+def calls(word = ''):
+	"command lines the fake tools received"
+	with open(CALLS) as f:
+		return [line for line in f.read().splitlines() if word in line]
+
+
+def set_exit_code(code):
+	"exit code of the fake arduino-cli and avrdude"
+	with open(EXIT_CODE, 'w') as f:
+		f.write(str(code))
+
+
+@unittest.skipUnless(Gtk.init_check()[0], 'no display, use xvfb-run')
+class GuiTestCase(unittest.TestCase):
+	def setUp(self):
+		open(CALLS, 'w').close()
+		set_exit_code(0)
+		for list_ in (opened_ports, messages, callback_errors):
+			list_.clear()
+		sys.argv = ['main.py']
+		self.gui = gremlin.GUI()
+		self.addCleanup(self.close)
+		self.get('checkbutton1').set_active(True)	# no Save As dialog on compile
+
+	def close(self):
+		self.gui.upload = lambda: None	# stops the loop of known issue H1
+		if self.gui.work_dir:
+			shutil.rmtree(self.gui.work_dir, True)
+		self.gui.window.destroy()
+
+	def get(self, name):
+		return self.gui.builder.get_object(name)
+
+	def select_board(self):
+		self.get('arduino_combo').set_active(0)
+
+	def wait_for_exit(self, terminal, function, *args):
+		"call function and wait until the program it starts in terminal has ended"
+		exits = []
+		handler = terminal.connect('child-exited', lambda *a: exits.append(a))
+		function(*args)
+		self.assertTrue(pump_until(lambda: exits), 'nothing ran')
+		terminal.disconnect(handler)
+
+	def chip_window(self, chip = 'ATmega328P'):
+		window = chip_utils.GUI(self.gui)
+		self.addCleanup(window.window.destroy)
+		if chip:
+			window.builder.get_object('chip_combo').set_active_id(chip)
+		messages.clear()
+		return window

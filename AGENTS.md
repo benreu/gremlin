@@ -1,0 +1,104 @@
+# Gremlin
+
+A small GTK 3 IDE for Arduino/AVR written in Python. It edits sketches (plain
+Arduino C++ or the indentation-based Gremlin syntax), compiles and uploads them
+with `arduino-cli`, and reads and writes chips with `avrdude`.
+
+## Safety: this program drives real hardware
+
+- **Do not launch the app to test a change.** Startup opens every
+  `/dev/ttyUSB*`, `/dev/ttyACM*` and `/dev/ttyS*`, which resets attached
+  Arduinos. Use the tests, they replace every tool and port with fakes.
+- Do not run `avrdude`, `arduino-cli upload` or `arduino-cli burn-bootloader`
+  unless the user asks for that exact action. A wrong fuse can lock a chip.
+- The user may have Gremlin open and be programming a chip. Do not kill running
+  instances, and do not delete `/tmp/inotool*` folders you did not create.
+- Fuse changes (`AVR_fuses.xml`, anything that builds `-U ?fuse:w:`) need a test
+  and a datasheet reference.
+
+## Commands
+
+Run from the repository root.
+
+```sh
+xvfb-run -a python3 -m unittest discover -s tests     # everything, about 10 s
+
+# the same tests in parallel
+(cd tests
+xvfb-run -a python3 -m unittest test_parser test_static &
+xvfb-run -a python3 -m unittest test_gui.MainWindow &
+xvfb-run -a python3 -m unittest test_gui.ChipWindow &
+wait)
+
+./src/main.py [file]                                  # the real app, see Safety
+```
+
+There is no build step, linter or CI. Packages are listed in `README`.
+
+## Layout
+
+| File | Purpose |
+| --- | --- |
+| `src/main.py` | Entry point |
+| `src/gremlin.py` | Main window: editor, search, boards, ports, compile, upload |
+| `src/parser.py` | Gremlin syntax to Arduino C++ |
+| `src/chip_utils.py` | Chip window: flash, EEPROM, fuses, lock bits, `.gcp` files |
+| `src/serial_window.py` | Serial monitor (receive only) |
+| `src/view_log.py` | Shows `log.txt`, which only `run.sh` writes |
+| `src/preferences.py` | Unfinished and disabled, see B8 in `KNOWN_ISSUES.md` |
+| `src/*.ui` | Glade files, one per window |
+| `AVR_fuses.xml` | Fuse bits, clock and brown-out settings per chip |
+| `arduino.lang` | Syntax highlighting, has to be installed by hand |
+| `untitled.gremlin` | Template shown for a new file |
+| `preferences.ini` | Per-user `toolpath` and `filepath`, not in git |
+| `src/Makefile.am` | Left over from the removed autotools build |
+
+## How it works
+
+- **One process per main window.** New, Open and Recent start another
+  `./src/main.py`. The chip window runs inside the main window's process, so
+  quitting the main window ends it too.
+- **Work folder.** `check_work_dir()` creates `/tmp/inotool<date>/sketch/`.
+  Selecting another board deletes and recreates it. Chip window code must call
+  `reset_terminal()` before each operation to pick up the current folder.
+- **Compile.** The buffer is converted (or copied, in Arduino mode) to
+  `sketch/sketch.ino`, then `arduino-cli compile` runs in a VTE terminal.
+- **Gremlin syntax.** Blocks start with `:` and are indented with tabs.
+  `parser.py` adds braces, semicolons and parentheses line by line using text
+  replacement. It does not tokenize, so strings and comments can confuse it.
+  Line numbers in compiler errors refer to the converted file.
+
+## Conventions
+
+- Indent Python with **tabs** (`src/main.py` is the exception). Match the
+  existing style: `def name (self, arg):`, single quotes, `%` formatting.
+- Signal handlers are named in the `.ui` files and connected with
+  `connect_signals(self)`. Rename both sides together.
+- Paths are relative to the repository root, so the working directory matters.
+- GTK 3, GtkSourceView 3 and VTE 2.91 only.
+
+## Traps
+
+- **Fuse logic is inverted.** A ticked box means programmed, which is bit 0.
+- **Two encodings per clock setting** in `AVR_fuses.xml`: `bin` is CKSEL3..0,
+  SUT1, SUT0 and is what gets written. `Fuse1`..`Fuse6` is CKSEL0..3, SUT0, SUT1
+  and is used to recognise the setting. They have to agree.
+- **`ARDUINO_DIRECTORIES_DATA`** in `gremlin.py` is exported in a child shell, so
+  it does nothing. Do not "repair" it: `arduino-cli` would then stop looking in
+  `~/.arduino15` and the board list would be empty. Delete the line instead.
+- **`child-exited` handlers** must be disconnected exactly once, and only one
+  program may run in a terminal at a time. Breaking this caused H1.
+- **VTE and GTK take byte lengths**, not `len(str)`. Pass `-1` for text and
+  `bytes` to `feed_child()`.
+- **Exceptions in callbacks are only printed.** In a `GLib.timeout_add` callback
+  they also stop the timer without any visible sign.
+- `src/parser.py` shares its name with a standard library module that Python
+  3.10 removed. Use Python 3.10 or newer.
+
+## Fixing bugs
+
+`KNOWN_ISSUES.md` lists confirmed bugs with an ID. Many have a test marked
+`@known_bug('ID')`, which is expected to fail. After a fix the run reports an
+"unexpected success": remove the decorator and the entry in `KNOWN_ISSUES.md`.
+Add a test for anything that changes a command line sent to `avrdude` or
+`arduino-cli`.
