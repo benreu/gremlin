@@ -41,9 +41,25 @@ class MainWindow(GuiTestCase):
 		self.wait_for_exit(self.gui.terminal, self.gui.compile_clicked, None)
 		self.assertFalse(self.gui.code_compiled)
 
-	@known_bug('H8')
+	def port_names(self):
+		self.gui.populate_ports()
+		return [item.get_label() for item in self.get('menu4').get_children()[1:]]
+
 	def test_listing_ports_does_not_open_them(self):
-		self.assertNotIn(harness.FAKE_PORT, harness.opened_ports)
+		self.assertIn(harness.FAKE_PORT, self.port_names())
+		self.assertEqual(harness.opened_ports, [])
+
+	def test_placeholder_ports_are_not_listed(self):
+		exists = lambda port: port != '/dev/ttyS1'
+		with mock.patch.object(self.gui, 'serial_port_exists', exists):
+			self.assertEqual(self.port_names(), ['/dev/ttyS0', harness.FAKE_PORT])
+
+	def test_port_that_cannot_be_opened_is_reported(self):
+		harness.broken_ports.append(harness.FAKE_PORT)
+		self.gui.com_port = harness.FAKE_PORT
+		self.gui.serial_monitor_button_clicked(None)
+		self.assertEqual(harness.messages, ['could not open port ' + harness.FAKE_PORT])
+		self.assertIsNone(self.gui.serial_instance)
 
 	@known_bug('B2')
 	def test_quit_menu_item(self):

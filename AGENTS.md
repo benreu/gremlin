@@ -6,9 +6,10 @@ with `arduino-cli`, and reads and writes chips with `avrdude`.
 
 ## Safety: this program drives real hardware
 
-- **Do not launch the app to test a change.** Startup opens every
-  `/dev/ttyUSB*`, `/dev/ttyACM*` and `/dev/ttyS*`, which resets attached
-  Arduinos. Use the tests, they replace every tool and port with fakes.
+- **Do not launch the app to test a change.** It works on the real toolchain,
+  ports and programmer. Use the tests, they replace all of these with fakes.
+- Never open a serial port except for the serial monitor: opening it resets the
+  attached Arduino.
 - Do not run `avrdude`, `arduino-cli upload` or `arduino-cli burn-bootloader`
   unless the user asks for that exact action. A wrong fuse can lock a chip.
 - The user may have Gremlin open and be programming a chip. Do not kill running

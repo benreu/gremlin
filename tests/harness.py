@@ -24,6 +24,7 @@ TOOLS = os.path.join(SANDBOX, 'tools')
 CALLS = os.path.join(SANDBOX, 'calls.log')
 EXIT_CODE = os.path.join(SANDBOX, 'exit_code')
 FAKE_PORT = '/dev/ttyUSB0'
+FAKE_PORTS = [FAKE_PORT, '/dev/ttyS0', '/dev/ttyS1']
 
 os.environ['NO_AT_BRIDGE'] = '1'
 os.environ['GSETTINGS_BACKEND'] = 'memory'
@@ -59,12 +60,15 @@ from gi.repository import Gtk, GLib
 import serial
 
 opened_ports = []		# every port the app tried to open
+broken_ports = []		# ports that raise an error when opened
 messages = []			# text of every error dialog
 callback_errors = []	# exceptions raised inside GTK callbacks
 
 class FakeSerial:
 	def __init__(self, port = None, baudrate = 9600, *args, **kwargs):
 		opened_ports.append(port)
+		if port in broken_ports:
+			raise serial.SerialException('could not open port %s' % port)
 		self.port = self.portstr = self.name = port
 		self.is_open = True
 		self.chunks = []
@@ -90,7 +94,7 @@ serial.Serial = FakeSerial
 _real_glob = glob.glob
 def _fake_glob(pattern, *args, **kwargs):
 	if pattern.startswith('/dev/'):
-		return [FAKE_PORT] if pattern == '/dev/ttyUSB*' else []
+		return [port for port in FAKE_PORTS if port.startswith(pattern.rstrip('*'))]
 	return _real_glob(pattern, *args, **kwargs)
 glob.glob = _fake_glob
 
@@ -157,7 +161,7 @@ class GuiTestCase(unittest.TestCase):
 	def setUp(self):
 		open(CALLS, 'w').close()
 		set_exit_code(0)
-		for list_ in (opened_ports, messages, callback_errors):
+		for list_ in (opened_ports, broken_ports, messages, callback_errors):
 			list_.clear()
 		sys.argv = ['main.py']
 		self.gui = gremlin.GUI()

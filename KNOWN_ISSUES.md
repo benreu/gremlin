@@ -16,7 +16,6 @@ board was touched. **T** means there is a test marked `@known_bug('ID')`.
 | H5 **T** | Fuse boxes the selected chip does not have keep the previous chip's values and are still written. ATmega8, 16, 32, 8515, 8535, ATtiny13 and 26 have no `efuse`. ATtiny12 and 15 have a single `fuse` byte that is ignored completely, so the window shows another chip's fuses. | `chip_utils.py:81`, `chip_utils.py:643` |
 | H6 **T** | Without a selected chip, operations run with `-p None`. | `chip_utils.py:348` |
 | H7 **T** | `code_compiled` is set when the compile starts, not when it succeeds. After a failed compile, Upload skips compiling and can send the previous build. | `gremlin.py:454` |
-| H8 **T** | Listing the ports opens each one, at startup and whenever the port menu opens. That resets boards with auto-reset, which restarts a running sketch. | `gremlin.py:243` |
 | H9 | "Write" for the whole chip also writes fuses and lock bits, without asking. Only Erase asks. *(from reading)* | `chip_utils.py:469` |
 
 ## B: broken or unfinished
@@ -34,7 +33,7 @@ board was touched. **T** means there is a test marked `@known_bug('ID')`.
 | B9 **T** | Burn bootloader and Upload using programmer pass `-P -cusbtiny` for USBtinyISP. The `arduino-cli` ID is `usbtinyisp`. | `gremlin.py:331` |
 | B10 **T** | Compile, Upload using programmer and Burn bootloader fail silently when no board is selected. | `gremlin.py:446` |
 | B11 **T** | The serial monitor stops for good at the first byte that is not valid UTF-8: a wrong baud rate, or a character such as `°` split between two reads. Text with such characters is also cut short, because `insert()` gets `len(text)` instead of a byte count. | `serial_window.py:88`, `:91` |
-| B12 | The serial port stays open during an upload. Errors from opening a port (busy, no permission, unplugged) are not handled. *(errors: from reading)* | `serial_window.py:67`, `:73` |
+| B12 | The serial port stays open during an upload. An error when it is opened again afterwards is not handled *(from reading)*. | `serial_window.py:67`, `:73` |
 | B13 | View log fails when `log.txt` does not exist, which is the case unless Gremlin was started with `run.sh`. | `view_log.py:41` |
 | B14 **T** | A file with an unindented one-word line containing `:` (`//TODO:`, `public:`) stops Gremlin from starting, or breaks after saving. Comments containing `:` show up as functions. | `gremlin.py:629` |
 | B15 | After a file fails to open, undo no longer works in that window. | `gremlin.py:500` |

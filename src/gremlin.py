@@ -210,7 +210,10 @@ class GUI:
 			return
 		if not self.serial_instance:
 			import serial_window
-			self.serial_instance = serial_window.SerialWindowGUI(self)
+			try:
+				self.serial_instance = serial_window.SerialWindowGUI(self)
+			except serial.SerialException as e:
+				self.show_message(e)
 		else:
 			self.serial_instance.present()
 
@@ -228,8 +231,16 @@ class GUI:
 			if identifier.startswith("arduino"):
 				self.builder.get_object("arduino_store").append([name, identifier])
 	
+	def serial_port_exists (self, port):
+		"most /dev/ttyS* are only placeholders, the kernel calls those type 0"
+		try:
+			with open('/sys/class/tty/%s/type' % os.path.basename(port)) as f:
+				return f.read().strip() != '0'
+		except OSError:
+			return True
+
 	def populate_ports (self): 
-		#ripped off from gnoduino
+		"never open the ports here, that resets the boards connected to them"
 		menu = self.builder.get_object('menu4')
 		for i in menu.get_children():
 				menu.remove(i)
@@ -240,18 +251,15 @@ class GUI:
 		menu_item.set_sensitive(False)
 		menu_item.show()
 		menu.append(menu_item)
-		for i in tryports:
-			try:
-				s = serial.Serial(i)
-				menu_item = Gtk.MenuItem.new_with_label(label = s.portstr)
-				menu_item.connect('activate', 
-								self.serial_port_menuitem_activated, 
-								s.portstr)
-				menu_item.show()
-				menu.append(menu_item)
-				s.close()
-			except serial.SerialException:
-				pass
+		for port in tryports:
+			if port.startswith('/dev/ttyS') and not self.serial_port_exists(port):
+				continue
+			menu_item = Gtk.MenuItem.new_with_label(label = port)
+			menu_item.connect('activate', 
+							self.serial_port_menuitem_activated, 
+							port)
+			menu_item.show()
+			menu.append(menu_item)
 
 	def alphabetical_radiobutton_toggled (self, radiobutton):
 		if radiobutton.get_active():
