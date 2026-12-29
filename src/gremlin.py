@@ -18,7 +18,7 @@ gi.require_version('Gtk', '3.0')
 gi.require_version('GtkSource', '3.0')
 gi.require_version('Vte', '2.91')
 from gi.repository import Gtk, Gio, Gdk, GtkSource, GObject, GLib, Vte
-import os, sys, subprocess, re, configparser, glob, shutil
+import os, sys, subprocess, re, configparser, glob, shutil, threading
 from multiprocessing import Queue, Process
 from queue import Empty
 from subprocess import Popen, PIPE, STDOUT
@@ -27,6 +27,27 @@ import serial
 import parser, chip_utils
 
 UI_FILE = "src/gremlin.ui"
+
+def find_sketches (folder):
+	"""Sorted list of the sketches in folder as (name, path), and of the folders
+	that contain sketches as (name, list like this one)"""
+	try:
+		entries = sorted(os.scandir(folder), key = lambda entry: entry.name.lower())
+	except OSError: # no permission, or it does not exist
+		return []
+	sketches = []
+	for entry in entries:
+		if entry.name.startswith('.'):
+			continue
+		if entry.is_dir(follow_symlinks = False):
+			content = find_sketches(entry.path)
+			if len(content) > 0:
+				sketches.append((entry.name, content))
+		elif entry.name.endswith('.gremlin'):
+			sketches.append((entry.name[:-len('.gremlin')], entry.path))
+		elif entry.name.endswith('.ino'):
+			sketches.append((entry.name, entry.path))
+	return sketches
 
 class GUI:
 	work_dir = None
@@ -96,8 +117,7 @@ class GUI:
 		path_string = "Arduino folder is %s" % self.path
 		self.builder.get_object('toolpath_directory_label').set_label(path_string)
 		self.folder_path = config['paths'].get('filepath', os.path.expanduser('~'))
-		self.populate_sketch_menu()
-		GLib.idle_add(self.populate_examples )
+		self.populate_sketch_menus()
 		self.populate_ports()
 		self.populate_boards()
 		
@@ -743,49 +763,42 @@ class GUI:
 			shutil.rmtree(self.work_dir)
 		Gtk.main_quit()
 
-	def populate_examples (self):
-		menu = self.builder.get_object('menu6')
-		top_level = '%s/examples/'% self.path
-		if not os.path.exists(top_level):
-			print ("No examples directory > %s" % top_level)
-			return
-		for i in sorted(os.listdir(top_level)):
-			examples = os.path.join(top_level,i)
-			if os.path.isdir(examples):
-				child_menuitem = Gtk.MenuItem(i)
-				menu.add(child_menuitem)
-				new_menu = Gtk.Menu()
-				child_menuitem.set_submenu(new_menu)
-				for entry in os.scandir(examples): 
-					self.scan_example_directory(new_menu, entry)
+	def populate_sketch_menus (self):
+		"fill the Sketches and Examples menus"
+		for menu_name, folder in (('menu5', self.folder_path), 
+									('menu6', os.path.join(self.path, 'examples'))):
+			menu = self.builder.get_object(menu_name)
+			# do not wait for this, the folder can be somebody's whole home
+			threading.Thread(target = self.scan_sketches, args = (menu, folder), 
+								daemon = True).start()
+
+	def scan_sketches (self, menu, folder):
+		"runs in a thread, only the main thread may use GTK"
+		GLib.idle_add(self.show_sketches, menu, folder, find_sketches(folder))
+
+	def show_sketches (self, menu, folder, sketches):
+		for menuitem in menu.get_children():
+			menu.remove(menuitem)
+		self.add_sketches_to_menu(menu, sketches)
+		if len(sketches) == 0:
+			menuitem = Gtk.MenuItem(label = 'No sketches in %s' % folder)
+			menuitem.set_sensitive(False)
+			menu.add(menuitem)
 		menu.show_all()
 
-	def scan_example_directory (self, menu, object_):
-		if object_.is_dir():
-			child_menuitem = Gtk.MenuItem(object_.name)
-			menu.add(child_menuitem)
-			new_menu = Gtk.Menu()
-			child_menuitem.set_submenu(new_menu)
-			for entry in os.scandir(object_.path):
-				self.scan_example_directory(new_menu, entry)
-		elif object_.is_file():
-			file_name = object_.name
-			menuitem = Gtk.MenuItem(label = file_name)
+	def add_sketches_to_menu (self, menu, sketches):
+		for name, content in sketches:
+			menuitem = Gtk.MenuItem(label = name)
 			menu.add(menuitem)
-			menuitem.connect('activate', self.open_gremlin_with_file, object_.path)
-
-	def populate_sketch_menu (self):
-		menu = self.builder.get_object('menu5')
-		for file_ in glob.glob('%s/*.*'% self.path):
-			file_name = file_.split('/')[-1:][0]
-			file_name = file_name.rstrip('.gremlin')
-			menuitem = Gtk.MenuItem(label = file_name)
-			menu.add(menuitem)
-			menuitem.show()
-			menuitem.connect('activate', self.open_gremlin_with_file, file_)
+			if isinstance(content, list):
+				submenu = Gtk.Menu()
+				menuitem.set_submenu(submenu)
+				self.add_sketches_to_menu(submenu, content)
+			else:
+				menuitem.connect('activate', self.open_gremlin_with_file, content)
 
 	def open_gremlin_with_file (self, menuitem, file_):
-		subprocess.Popen(["./src/gremlin.py", file_])
+		subprocess.Popen(["./src/main.py", file_])
 
 	def about_activated (self, menuitem):
 		dialog = self.builder.get_object('aboutdialog1')

@@ -110,13 +110,6 @@ class MainWindow(GuiTestCase):
 			self.gui.quit_activated(None)
 		main_quit.assert_called_once()
 
-	@known_bug('B6')
-	def test_example_opens_in_a_new_window(self):
-		with mock.patch.object(gremlin.subprocess, 'Popen') as popen:
-			self.gui.open_gremlin_with_file(None, '/x.ino')
-		with open(popen.call_args[0][0][0]) as f:
-			self.assertTrue(f.readline().startswith('#!'))
-
 	@known_bug('B9')
 	def test_usbtinyisp_uses_the_arduino_cli_programmer_id(self):
 		self.get('radiomenuitem1').set_active(True)
@@ -157,6 +150,36 @@ class Menus(GuiTestCase):
 					idle.append(item.get_label())
 		check(self.get('menubar1'))
 		self.assertEqual(idle, [])
+
+	def test_sketches_and_examples_open_in_a_new_window(self):
+		cases = (
+				('menu5', 'sketches/Pump/v2/timer.gremlin', ['Pump', 'v2', 'timer']),
+				('menu6', 'tools/examples/01.Basics/Blink/Blink.ino', ['01.Basics', 'Blink', 'Blink.ino']))
+		for menu, path, labels in cases:
+			path = os.path.join(harness.SANDBOX, path)
+			os.makedirs(os.path.dirname(path), exist_ok = True)
+			open(path, 'w').close()
+		self.gui.populate_sketch_menus()
+		for menu, path, labels in cases:
+			with self.subTest(menu = menu):
+				menu = self.get(menu)
+				self.assertTrue(pump_until(lambda: [item.get_label() for item in menu.get_children()] == labels[:1]))
+				for label in labels:
+					item, = [item for item in menu.get_children() if item.get_label() == label]
+					menu = item.get_submenu()
+				with mock.patch.object(gremlin.subprocess, 'Popen') as popen:
+					item.activate()
+				program, file_ = popen.call_args[0][0]
+				self.assertEqual(file_, os.path.join(harness.SANDBOX, path))
+				with open(program) as f:
+					self.assertTrue(f.readline().startswith('#!'))
+
+	def test_menu_without_sketches_says_so(self):
+		self.gui.folder_path = '/nonexistent'
+		self.gui.populate_sketch_menus()
+		labels = lambda: [item.get_label() for item in self.get('menu5').get_children()]
+		pump_until(lambda: labels() == ['No sketches in /nonexistent'])
+		self.assertEqual(labels(), ['No sketches in /nonexistent'])
 
 	def test_edit_menu_changes_the_code(self):
 		buffer_ = self.gui.source_buffer

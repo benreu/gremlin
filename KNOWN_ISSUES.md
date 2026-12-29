@@ -12,8 +12,6 @@ there is a test marked `@known_bug('ID')`.
 | ID | Problem | Where |
 | --- | --- | --- |
 | B1 | First start fails: without `arduino-cli` in `toolpath` (default `~/arduino`) an error dialog is followed by a crash. Preferences are disabled, so the path can only be set by editing `preferences.ini`. | `gremlin.py:224` |
-| B6 **T** | Sketches and Examples menu items do not open. They run `gremlin.py`, which has no `#!` line, instead of `main.py`. | `gremlin.py:766` |
-| B7 | The Sketches menu lists the toolchain folder instead of `filepath`. `rstrip('.gremlin')` also strips letters from names, `timer.gremlin` becomes `t`. | `gremlin.py:755` |
 | B8 | Preferences return immediately. The dialog behind it reads the keys `local` and `remote`, which no longer exist. | `gremlin.py:202`, `preferences.py:33` |
 | B9 **T** | Burn bootloader and Upload using programmer pass `-P -cusbtiny` for USBtinyISP. The `arduino-cli` ID is `usbtinyisp`. | `gremlin.py:346` |
 | B10 **T** | Compile, Upload using programmer and Burn bootloader fail silently when no board is selected. | `gremlin.py:491` |
@@ -27,6 +25,7 @@ there is a test marked `@known_bug('ID')`.
 | B19 | `avrdude` 7.1 has no part named ATmega164 or ATmega324 (it has ATmega164P and so on). | `AVR_fuses.xml` |
 | B20 | `custom.css` has no effect, GTK 3.20 renamed the selectors (`entry`, `textview`). | `custom.css` |
 | B21 | Writing the whole chip with an empty flash or EEPROM box passes an empty file to `avrdude`, which may stop there and leave the chip partly written. *(from reading)* | `chip_utils.py:439` |
+| B22 | Examples open in place. Compiling saves the file, so changes to an example overwrite the original. | `gremlin.py`, `populate_sketch_menus()` |
 
 Editor details: search jumps to the next match with every letter typed.
 Replace cuts off text with non-ASCII characters. Replace all needs a selection.

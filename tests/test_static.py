@@ -1,10 +1,12 @@
 """Checks on the .ui files and AVR_fuses.xml. Needs no display."""
 import os
 import re
+import tempfile
 import unittest
 import xml.etree.ElementTree as xml
 
 from harness import REPO
+import gremlin
 
 MODULES = ('gremlin', 'chip_utils', 'serial_window', 'preferences', 'view_log', 'parser')
 
@@ -28,6 +30,21 @@ class UiFiles(unittest.TestCase):
 			used = re.findall(r"get_object\s*\(\s*['\"](\w+)['\"]\s*\)", read(module, '.py'))
 			with self.subTest(module = module):
 				self.assertEqual(set(used) - ids, set())
+
+
+class FindSketches(unittest.TestCase):
+	def test_only_sketches_and_folders_that_contain_some(self):
+		with tempfile.TemporaryDirectory() as folder:
+			for name in ('b.gremlin', 'A.ino', 'notes.txt', 'empty/x.txt', '.git/c.ino', 'Pump/v2/timer.gremlin'):
+				path = os.path.join(folder, name)
+				os.makedirs(os.path.dirname(path), exist_ok = True)
+				open(path, 'w').close()
+			os.symlink(folder, os.path.join(folder, 'loop'))
+			self.assertEqual(gremlin.find_sketches(folder), [
+				('A.ino', folder + '/A.ino'),
+				('b', folder + '/b.gremlin'),
+				('Pump', [('v2', [('timer', folder + '/Pump/v2/timer.gremlin')])])])
+			self.assertEqual(gremlin.find_sketches(folder + '/missing'), [])
 
 
 class FuseData(unittest.TestCase):
