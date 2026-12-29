@@ -284,6 +284,42 @@ class Menus(GuiTestCase):
 		self.assertEqual(calls()[-1], 'arduino-cli upload -v -b arduino:avr:uno '
 									'-P avrispmkii ./sketch/sketch.ino')
 
+	def window_text(self, title):
+		"text in the window with this title"
+		window, = [window for window in harness.Gtk.Window.list_toplevels() 
+										if window.get_title() == title and window.get_visible()]
+		self.addCleanup(window.destroy)
+		texts = []
+		def collect(widget):
+			if isinstance(widget, harness.Gtk.TextView):
+				texts.append(widget.get_buffer().get_text(*widget.get_buffer().get_bounds(), True))
+			elif isinstance(widget, harness.Gtk.Container):
+				widget.foreach(collect)
+		collect(window)
+		return texts[0]
+
+	def test_view_log(self):
+		import view_log
+		self.addCleanup(lambda: os.path.exists('log.txt') and os.remove('log.txt'))
+		log = view_log.ViewLogGUI()
+		self.addCleanup(log.window.destroy)
+		text = lambda: view_log.builder.get_object('textbuffer1').get_property('text')
+		log.focus(None, None)
+		self.assertIn('There is no log', text())
+		with open('log.txt', 'w') as f:
+			f.write('some output')
+		log.focus(None, None)
+		self.assertEqual(text(), 'some output')
+
+	def test_view_parsed_code(self):
+		self.gui.source_buffer.set_text('void loop():\n\tx()')
+		self.get('menuitem3').activate()
+		self.assertEqual(self.window_text('Parsed code'), 'void loop(){\n\tx();\n}\n')
+		self.get('radiobutton1').set_active(True)	# Arduino
+		self.get('menuitem3').activate()
+		status = self.get('statusbar1').get_message_area().get_children()[0].get_text()
+		self.assertEqual(status, 'Arduino code is not parsed, only Gremlin code')
+
 	def test_edit_menu_changes_the_code(self):
 		buffer_ = self.gui.source_buffer
 		text = lambda: buffer_.get_text(*buffer_.get_bounds(), True)

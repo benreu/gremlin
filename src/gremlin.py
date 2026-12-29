@@ -359,7 +359,9 @@ class GUI:
 
 	def view_parsed_code_activated (self, button):
 		if self.builder.get_object('radiobutton1').get_active() == True:
-			return #block parsing native C syntax
+			self.statusbar.pop(1)
+			self.statusbar.push(1, 'Arduino code is not parsed, only Gremlin code')
+			return
 		file_location = "%s/sketch/sketch.ino" % self.work_dir
 		result = parser.create_arduino_file (self.source_buffer, file_location)
 		if result != True:

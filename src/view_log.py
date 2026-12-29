@@ -38,8 +38,11 @@ class ViewLogGUI:
 
 
 	def focus (self, window, event):
-		f = open ("./log.txt", 'r')
-		log_text = f.read()
+		try:
+			with open ("./log.txt", 'r') as f:
+				log_text = f.read()
+		except FileNotFoundError:
+			log_text = "There is no log. It is only written when Gremlin is started with run.sh"
 		builder.get_object("textbuffer1").set_text(log_text)
 
 
