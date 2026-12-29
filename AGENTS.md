@@ -28,7 +28,7 @@ xvfb-run -a python3 -m unittest discover -s tests     # everything, about 30 s
 (cd tests
 xvfb-run -a python3 -m unittest test_parser test_static &
 xvfb-run -a python3 -m unittest test_gui.MainWindow &
-xvfb-run -a python3 -m unittest test_gui.Closing &
+xvfb-run -a python3 -m unittest test_gui.Menus test_gui.Closing &
 xvfb-run -a python3 -m unittest test_gui.ChipWindow &
 xvfb-run -a python3 -m unittest test_gui.ChipFuses &
 wait)

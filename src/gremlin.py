@@ -119,6 +119,28 @@ class GUI:
 		self.search_mark = self.source_buffer.get_insert()
 		self.search_forward ()
 
+	def cut_activated (self, menuitem):
+		self.edit_focused_widget('cut-clipboard')
+
+	def copy_activated (self, menuitem):
+		if self.terminal.has_focus():
+			self.terminal.copy_clipboard_format(Vte.Format.TEXT)
+		else:
+			self.edit_focused_widget('copy-clipboard')
+
+	def paste_activated (self, menuitem):
+		self.edit_focused_widget('paste-clipboard')
+
+	def delete_activated (self, menuitem):
+		self.edit_focused_widget('delete-from-cursor', Gtk.DeleteType.CHARS, 1)
+
+	def edit_focused_widget (self, signal, *args):
+		"send a keyboard signal to the focused entry, otherwise to the code"
+		widget = self.window.get_focus()
+		if not isinstance(widget, Gtk.Entry):
+			widget = self.source_view
+		widget.emit(signal, *args)
+
 	def find_menuitem_activated (self, menuitem):
 		self.search_grid.set_visible(True)
 		self.builder.get_object('searchentry2').set_visible(False)
@@ -687,7 +709,7 @@ class GUI:
 		view_log.ViewLogGUI()
 
 	def quit_activated (self, menuitem):
-		self.delete_event()
+		self.delete_event(self.window)
 
 	def recent_chooser_activated (self, recent_chooser):
 		uri = recent_chooser.get_current_uri()

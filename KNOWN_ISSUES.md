@@ -12,7 +12,6 @@ there is a test marked `@known_bug('ID')`.
 | ID | Problem | Where |
 | --- | --- | --- |
 | B1 | First start fails: without `arduino-cli` in `toolpath` (default `~/arduino`) an error dialog is followed by a crash. Preferences are disabled, so the path can only be set by editing `preferences.ini`. | `gremlin.py:224` |
-| B2 **T** | File > Quit and Ctrl+Q do nothing, `delete_event()` is called without its `window` argument. | `gremlin.py:690` |
 | B6 **T** | Sketches and Examples menu items do not open. They run `gremlin.py`, which has no `#!` line, instead of `main.py`. | `gremlin.py:766` |
 | B7 | The Sketches menu lists the toolchain folder instead of `filepath`. `rstrip('.gremlin')` also strips letters from names, `timer.gremlin` becomes `t`. | `gremlin.py:755` |
 | B8 | Preferences return immediately. The dialog behind it reads the keys `local` and `remote`, which no longer exist. | `gremlin.py:202`, `preferences.py:33` |

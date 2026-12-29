@@ -104,7 +104,6 @@ class MainWindow(GuiTestCase):
 		self.assertEqual(harness.messages, ['could not open port ' + harness.FAKE_PORT])
 		self.assertIsNone(self.gui.serial_instance)
 
-	@known_bug('B2')
 	def test_quit_menu_item(self):
 		self.gui.source_buffer.set_modified(False)
 		with mock.patch.object(gremlin.Gtk, 'main_quit') as main_quit:
@@ -144,6 +143,50 @@ class MainWindow(GuiTestCase):
 		text = lambda: monitor.serial_buffer.get_text(*monitor.serial_buffer.get_bounds(), True)
 		pump_until(lambda: text() == '20°C', 500)
 		self.assertEqual(text(), '20°C')
+
+
+class Menus(GuiTestCase):
+	@known_bug('B8')
+	def test_every_menu_item_does_something(self):
+		idle = []
+		def check(menu):
+			for item in menu.get_children():
+				if item.get_submenu():
+					check(item.get_submenu())
+				elif item.get_label() and not harness.has_handler(item):
+					idle.append(item.get_label())
+		check(self.get('menubar1'))
+		self.assertEqual(idle, [])
+
+	def test_edit_menu_changes_the_code(self):
+		buffer_ = self.gui.source_buffer
+		text = lambda: buffer_.get_text(*buffer_.get_bounds(), True)
+		buffer_.set_text('one two')
+		buffer_.select_range(buffer_.get_iter_at_offset(0), buffer_.get_iter_at_offset(4))
+		self.get('imagemenuitem6').activate()	# cut
+		self.assertEqual(text(), 'two')
+		buffer_.place_cursor(buffer_.get_end_iter())
+		self.get('imagemenuitem8').activate()	# paste
+		pump_until(lambda: text() == 'twoone ')
+		self.assertEqual(text(), 'twoone ')
+		buffer_.select_range(*buffer_.get_bounds())
+		self.get('imagemenuitem7').activate()	# copy
+		self.get('imagemenuitem9').activate()	# delete
+		self.assertEqual(text(), '')
+		self.get('imagemenuitem8').activate()
+		pump_until(lambda: text() == 'twoone ')
+		self.assertEqual(text(), 'twoone ')
+
+	def test_edit_menu_uses_the_focused_entry(self):
+		entry = self.get('searchentry1')
+		self.get('grid1').set_visible(True)
+		entry.set_text('find me')
+		entry.grab_focus()
+		entry.select_region(0, 5)
+		code = self.gui.source_buffer.get_char_count()
+		self.get('imagemenuitem9').activate()
+		self.assertEqual(entry.get_text(), 'me')
+		self.assertEqual(self.gui.source_buffer.get_char_count(), code)
 
 
 class Closing(GuiTestCase):

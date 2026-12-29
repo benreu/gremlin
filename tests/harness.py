@@ -65,7 +65,7 @@ import gi
 gi.require_version('Gtk', '3.0')
 gi.require_version('GtkSource', '3.0')
 gi.require_version('Vte', '2.91')
-from gi.repository import Gtk, GLib
+from gi.repository import Gtk, GLib, GObject
 import serial
 
 opened_ports = []		# every port the app tried to open
@@ -166,6 +166,13 @@ def calls(word = ''):
 	"command lines the fake tools received"
 	with open(CALLS) as f:
 		return [line for line in f.read().splitlines() if word in line]
+
+
+def has_handler(menuitem):
+	"whether something is connected to the item, or to it being toggled"
+	names = ['activate'] + (['toggled'] if isinstance(menuitem, Gtk.CheckMenuItem) else [])
+	return any(GObject.signal_handler_find(menuitem, GObject.SignalMatchType.ID, 
+					GObject.signal_lookup(name, menuitem), 0, None, None, None) for name in names)
 
 
 def set_exit_code(code):

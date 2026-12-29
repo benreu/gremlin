@@ -214,6 +214,7 @@
                             <property name="can-focus">False</property>
                             <property name="use-underline">True</property>
                             <property name="use-stock">True</property>
+                            <signal name="activate" handler="cut_activated" swapped="no"/>
                           </object>
                         </child>
                         <child>
@@ -223,6 +224,7 @@
                             <property name="can-focus">False</property>
                             <property name="use-underline">True</property>
                             <property name="use-stock">True</property>
+                            <signal name="activate" handler="copy_activated" swapped="no"/>
                           </object>
                         </child>
                         <child>
@@ -232,6 +234,7 @@
                             <property name="can-focus">False</property>
                             <property name="use-underline">True</property>
                             <property name="use-stock">True</property>
+                            <signal name="activate" handler="paste_activated" swapped="no"/>
                           </object>
                         </child>
                         <child>
@@ -241,6 +244,7 @@
                             <property name="can-focus">False</property>
                             <property name="use-underline">True</property>
                             <property name="use-stock">True</property>
+                            <signal name="activate" handler="delete_activated" swapped="no"/>
                           </object>
                         </child>
                         <child>
