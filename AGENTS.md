@@ -87,8 +87,9 @@ There is no build step, linter or CI. Packages are listed in `README`.
 - **`ARDUINO_DIRECTORIES_DATA`** in `gremlin.py` is exported in a child shell, so
   it does nothing. Do not "repair" it: `arduino-cli` would then stop looking in
   `~/.arduino15` and the board list would be empty. Delete the line instead.
-- **`child-exited` handlers** must be disconnected exactly once, and only one
-  program may run in a terminal at a time. Breaking this caused H1.
+- **Only one program may run in a terminal at a time.** In the main window check
+  `is_busy()` and start programs with `run()`, never with `spawn_async()`
+  directly. Overlapping programs once made Gremlin upload in an endless loop.
 - **VTE and GTK take byte lengths**, not `len(str)`. Pass `-1` for text and
   `bytes` to `feed_child()`.
 - **Exceptions in callbacks are only printed.** In a `GLib.timeout_add` callback

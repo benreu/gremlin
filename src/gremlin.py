@@ -33,9 +33,11 @@ class GUI:
 	terminal = None
 	com_port = None
 	serial_instance = None
+	run_callback = None
 	
 	def __init__(self):
 
+		self.running_windows = set()
 		self.builder = Gtk.Builder()
 		GObject.type_register(GtkSource.View)
 		self.builder.add_from_file(UI_FILE)
@@ -73,6 +75,7 @@ class GUI:
 		
 		self.terminal = Vte.Terminal()
 		self.terminal.set_scroll_on_output(True)
+		self.terminal.connect('child-exited', self.run_finished)
 		self.builder.get_object('scrolledwindow2').add(self.terminal)
 		self.window.show_all()
 		config = configparser.ConfigParser()
@@ -286,9 +289,13 @@ class GUI:
 			self.filename = "./untitled.gremlin"
 
 	def compile_clicked (self, button):
+		if self.is_busy():
+			return
 		self.compile_code()
 
 	def upload_clicked (self, button):
+		if self.is_busy():
+			return
 		if not self.com_port:
 			self.statusbar.pop(1)
 			self.statusbar.push(1, 'No serial port selected!')
@@ -371,23 +378,63 @@ class GUI:
 		else:
 			self.show_message ("*.ino.hex not found in the folder: \n %s/sketch/build" % self.work_dir)
 
+	def run (self, arguments, callback):
+		"""Run arduino-cli in the terminal and call callback with its exit
+		status, 0 means success. Check is_busy() first."""
+		self.terminal.spawn_async(
+								Vte.PtyFlags.DEFAULT,
+								self.work_dir,
+								[self.exe] + arguments,
+								[],
+								GLib.SpawnFlags.DEFAULT,
+								None,
+								None,
+								-1,
+								None,
+								self.run_started
+								)
+		self.run_callback = callback
+		self.set_running(self, True)
+
+	def run_started (self, terminal, pid, error):
+		if error != None:
+			self.show_message(error.message)
+			self.run_finished(terminal, -1)
+
+	def run_finished (self, terminal, status):
+		callback, self.run_callback = self.run_callback, None
+		if callback == None:
+			return
+		self.set_running(self, False)
+		callback(status)
+
+	def set_running (self, window, running):
+		"keep track of the windows that have a program running"
+		if running:
+			self.running_windows.add(window)
+		else:
+			self.running_windows.discard(window)
+		# choosing another board deletes the folder the program works in
+		self.builder.get_object('arduino_combo').set_sensitive(not self.running_windows)
+
+	def is_busy (self):
+		"only one program at a time can use the terminal"
+		if self not in self.running_windows:
+			return False
+		self.statusbar.pop(1)
+		self.statusbar.push(1, 'Wait until the current operation has finished')
+		return True
+
 	def burn_bootloader_activated (self, menuitem):
-			self.statusbar.pop(1)
-			self.statusbar.push(1, 'Burning Bootloader ...')
-			from pathlib import Path
-			p = Path(self.work_dir)
-			self.terminal.spawn_async(
-									Vte.PtyFlags.DEFAULT,
-									self.work_dir,
-									[self.exe, "burn-bootloader", "-b", self.board_tag, "-P", self.programmer],
-									[],
-									GLib.SpawnFlags.DEFAULT,
-									None,
-									None,
-									(-1),
-									)
+		if self.is_busy():
+			return
+		self.run(["burn-bootloader", "-b", self.board_tag, "-P", self.programmer], self.show_result)
+		self.statusbar.pop(1)
+		self.statusbar.push(1, 'Burning Bootloader ...')
 
 	def upload_using_programmer_activated (self, menuitem):
+		if self.is_busy():
+			return
 		if self.code_compiled == False:
 			self.compile_code(upload_using_programmer = True)
 		else:
@@ -395,37 +442,16 @@ class GUI:
 			self.upload_using_programmer ()
 
 	def upload_using_programmer (self):
+		self.run(["upload", "-v", "-b", self.board_tag, "-P", self.programmer, "./sketch/sketch.ino"], self.show_result)
 		self.statusbar.pop(1)
 		self.statusbar.push(1, 'Upload Using Programmer ...')
-		from pathlib import Path
-		p = Path(self.work_dir)
-		self.terminal.spawn_async(
-								Vte.PtyFlags.DEFAULT,
-								self.work_dir,
-								[self.exe, "upload", "-v", "-b", self.board_tag, "-P", self.programmer, "./sketch/sketch.ino"],
-								[],
-								GLib.SpawnFlags.DEFAULT,
-								None,
-								None,
-								(-1)
-								)
 
 	def upload (self):
-		self.statusbar.pop(1)
-		self.statusbar.push(1, 'Uploading ...')
 		if self.serial_instance:
 			self.serial_instance.halt_serial_monitor ()
-		self.terminal.spawn_async(
-								Vte.PtyFlags.DEFAULT,
-								self.work_dir,
-								[self.exe, "upload", "-v", "-b", self.board_tag, "-p", self.com_port, "./sketch/sketch.ino"],
-								[],
-								GLib.SpawnFlags.DEFAULT,
-								None,
-								None,
-								(-1)
-								)
-		self.handler_id = self.terminal.connect("child-exited", self.upload_callback)
+		self.run(["upload", "-v", "-b", self.board_tag, "-p", self.com_port, "./sketch/sketch.ino"], self.upload_callback)
+		self.statusbar.pop(1)
+		self.statusbar.push(1, 'Uploading ...')
 	
 	def compile_code(self, upload = False, upload_using_programmer = False):
 		if self.builder.get_object('checkbutton1').get_active () == False:
@@ -445,39 +471,35 @@ class GUI:
 			if result != True:
 				self.show_message (result)
 				return
+		self.terminal.reset(True, True)
+		self.run(["compile", "-b", self.board_tag, "-e", "./sketch/sketch.ino"], 
+				lambda status: self.compile_callback(status, upload, upload_using_programmer))
 		self.statusbar.pop(1)
 		self.statusbar.push(1, 'Compiling ...')
-		self.terminal.reset(True, True)
-		self.terminal.spawn_async(
-								Vte.PtyFlags.DEFAULT,
-								self.work_dir,
-								[self.exe, "compile", "-b", self.board_tag, "-e", "./sketch/sketch.ino"],
-								[],
-								GLib.SpawnFlags.DEFAULT,
-								None,
-								None,
-								(-1),
-								)
-		self.handler_id = self.terminal.connect("child-exited", self.compile_callback, upload, upload_using_programmer)
+		# editing the code sets this to False again, also during the compile
 		self.code_compiled = True
 
-	def compile_callback (self, terminal, error, upload, upload_using_programmer):
-		terminal.disconnect(self.handler_id)
-		if error == 0 and upload == True:
-			self.upload ()
-		elif error == 0 and upload_using_programmer == True:
-			self.upload_using_programmer ()
-		elif error != 0:
-			self.statusbar.pop(1)
-			self.statusbar.push(1, 'Compile failed!')
-
-	def upload_callback(self, terminal, error):
-		terminal.disconnect(self.handler_id)
+	def compile_callback (self, status, upload, upload_using_programmer):
 		self.statusbar.pop(1)
-		if error != 0:
-			self.statusbar.push(1, 'Upload failed!')
+		if status != 0:
+			self.code_compiled = False
+			self.statusbar.push(1, 'Compile failed!')
+			return
+		self.statusbar.push(1, 'Compiled')
+		if upload == True:
+			self.upload ()
+		elif upload_using_programmer == True:
+			self.upload_using_programmer ()
+
+	def show_result (self, status):
+		self.statusbar.pop(1)
+		if status != 0:
+			self.statusbar.push(1, 'Failed!')
 		else:
 			self.statusbar.push(1, 'Successful')
+
+	def upload_callback(self, status):
+		self.show_result(status)
 		if self.serial_instance:
 			self.serial_instance.show_serial_monitor ()
 

@@ -25,21 +25,64 @@ class MainWindow(GuiTestCase):
 		pump_until(lambda: len(calls()) >= 2)
 		self.assertEqual([call.split()[1] for call in calls()], ['compile', 'upload'])
 
-	@known_bug('H1')
-	def test_two_upload_clicks_do_not_upload_forever(self):
+	def status(self):
+		return self.get('statusbar1').get_message_area().get_children()[0].get_text()
+
+	def test_two_upload_clicks_upload_once(self):
 		self.select_board()
 		self.gui.com_port = harness.FAKE_PORT
 		self.gui.upload_clicked(None)
 		self.gui.upload_clicked(None)
-		pump_until(lambda: len(calls(' upload ')) > 2, 2000)
-		self.assertLessEqual(len(calls(' upload ')), 2)
+		pump_until(lambda: len(calls()) > 2, 1500)
+		self.assertEqual([call.split()[1] for call in calls()], ['compile', 'upload'])
+		self.assertEqual(self.status(), 'Successful')
 
-	@known_bug('H7')
-	def test_failed_compile_is_not_remembered_as_compiled(self):
+	def test_upload_after_a_failed_compile_compiles_again(self):
 		self.select_board()
+		self.gui.com_port = harness.FAKE_PORT
 		harness.set_exit_code(1)
 		self.wait_for_exit(self.gui.terminal, self.gui.compile_clicked, None)
+		self.assertEqual(self.status(), 'Compile failed!')
+		self.wait_for_exit(self.gui.terminal, self.gui.upload_clicked, None)
+		self.assertEqual([call.split()[1] for call in calls()], ['compile', 'compile'])
+
+	def test_upload_after_a_compile_does_not_compile_again(self):
+		self.select_board()
+		self.gui.com_port = harness.FAKE_PORT
+		self.wait_for_exit(self.gui.terminal, self.gui.compile_clicked, None)
+		self.assertEqual(self.status(), 'Compiled')
+		self.wait_for_exit(self.gui.terminal, self.gui.upload_clicked, None)
+		self.assertEqual([call.split()[1] for call in calls()], ['compile', 'upload'])
+
+	def test_editing_during_a_compile_makes_it_outdated(self):
+		self.select_board()
+		def compile_and_edit():
+			self.gui.compile_clicked(None)
+			self.gui.source_buffer.insert_at_cursor('x')
+		self.wait_for_exit(self.gui.terminal, compile_and_edit)
 		self.assertFalse(self.gui.code_compiled)
+
+	def test_board_cannot_change_while_a_program_runs(self):
+		self.select_board()
+		self.gui.compile_clicked(None)
+		self.assertFalse(self.get('arduino_combo').get_sensitive())
+		pump_until(lambda: not self.gui.running_windows)
+		self.assertTrue(self.get('arduino_combo').get_sensitive())
+
+	def test_program_that_cannot_start_is_reported(self):
+		self.select_board()
+		self.gui.exe = '/nonexistent/arduino-cli'
+		self.gui.compile_clicked(None)
+		pump_until(lambda: harness.messages)
+		self.assertEqual(len(harness.messages), 1)
+		self.assertFalse(self.gui.code_compiled)
+		self.assertFalse(self.gui.is_busy())
+
+	def test_burn_bootloader_shows_its_result(self):
+		self.select_board()
+		self.wait_for_exit(self.gui.terminal, self.gui.burn_bootloader_activated, None)
+		self.assertEqual(calls(), ['arduino-cli burn-bootloader -b arduino:avr:uno -P avrispmkii'])
+		self.assertEqual(self.status(), 'Successful')
 
 	def port_names(self):
 		self.gui.populate_ports()

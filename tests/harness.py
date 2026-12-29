@@ -169,7 +169,6 @@ class GuiTestCase(unittest.TestCase):
 		self.get('checkbutton1').set_active(True)	# no Save As dialog on compile
 
 	def close(self):
-		self.gui.upload = lambda: None	# stops the loop of known issue H1
 		if self.gui.work_dir:
 			shutil.rmtree(self.gui.work_dir, True)
 		self.gui.window.destroy()

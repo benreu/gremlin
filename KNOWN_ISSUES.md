@@ -10,12 +10,10 @@ board was touched. **T** means there is a test marked `@known_bug('ID')`.
 
 | ID | Problem | Where |
 | --- | --- | --- |
-| H1 **T** | Clicking Upload twice while the code is not compiled uploads **forever**. The second click overwrites `handler_id`, so the first `child-exited` handler is never disconnected and starts a new upload after every upload. It stops only on an error or when Gremlin closes, and wears out the flash. | `gremlin.py:283`, `gremlin.py:453` |
 | H2 **T** | A fuse value typed as hex is ignored unless Enter is pressed. The window shows the typed value, the old one is written. Save stores the typed value, so the file and the chip differ. | `chip_utils.py:643`, `chip_utils.py:446` |
 | H4 | Closing the chip window or quitting during a write kills `avrdude` half way, without a warning. | `chip_utils.py:353`, `gremlin.py:660` |
 | H5 **T** | Fuse boxes the selected chip does not have keep the previous chip's values and are still written. ATmega8, 16, 32, 8515, 8535, ATtiny13 and 26 have no `efuse`. ATtiny12 and 15 have a single `fuse` byte that is ignored completely, so the window shows another chip's fuses. | `chip_utils.py:81`, `chip_utils.py:643` |
 | H6 **T** | Without a selected chip, operations run with `-p None`. | `chip_utils.py:348` |
-| H7 **T** | `code_compiled` is set when the compile starts, not when it succeeds. After a failed compile, Upload skips compiling and can send the previous build. | `gremlin.py:454` |
 | H9 | "Write" for the whole chip also writes fuses and lock bits, without asking. Only Erase asks. *(from reading)* | `chip_utils.py:469` |
 
 ## B: broken or unfinished
@@ -37,7 +35,6 @@ board was touched. **T** means there is a test marked `@known_bug('ID')`.
 | B13 | View log fails when `log.txt` does not exist, which is the case unless Gremlin was started with `run.sh`. | `view_log.py:41` |
 | B14 **T** | A file with an unindented one-word line containing `:` (`//TODO:`, `public:`) stops Gremlin from starting, or breaks after saving. Comments containing `:` show up as functions. | `gremlin.py:629` |
 | B15 | After a file fails to open, undo no longer works in that window. | `gremlin.py:500` |
-| B16 | The status bar stays at "Compiling ..." after a successful compile. Burn bootloader and Upload using programmer never show a result. | `gremlin.py:456` |
 | B17 | `run.sh` breaks on file names with spaces, on relative file names, and when started as `bash run.sh`. It creates `~/.gremlin`, which nothing uses. | `run.sh` |
 | B18 | Only 6 of 33 chips load without an error dialog: ATmega48, 88, 168, 328P, 644P and ATtiny45. 20 have no clock settings and 25 have no brown-out widgets. | `chip_utils.py:121`, `:196` |
 | B19 | `avrdude` 7.1 has no part named ATmega164 or ATmega324 (it has ATmega164P and so on). | `AVR_fuses.xml` |
