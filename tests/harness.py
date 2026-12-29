@@ -23,6 +23,7 @@ SANDBOX = tempfile.mkdtemp(prefix='gremlin-test-')
 TOOLS = os.path.join(SANDBOX, 'tools')
 CALLS = os.path.join(SANDBOX, 'calls.log')
 EXIT_CODE = os.path.join(SANDBOX, 'exit_code')
+DELAY = os.path.join(SANDBOX, 'delay')
 FAKE_PORT = '/dev/ttyUSB0'
 FAKE_PORTS = [FAKE_PORT, '/dev/ttyS0', '/dev/ttyS1']
 
@@ -52,7 +53,9 @@ for tool in ('arduino-cli', 'avrdude'):
 				# avrdude -t reads commands until quit
 				'	-t) while [ "$line" != quit ] && read line; do echo "typed $line" >> "%s"; done ;;\n'
 				'esac; done\n'
-				'exit $(cat "%s")\n' % (tool, CALLS, CALLS, EXIT_CODE))
+				'delay=$(cat "%s")\n'
+				'[ $delay = 0 ] || { sleep $delay; echo finished >> "%s"; }\n'
+				'exit $(cat "%s")\n' % (tool, CALLS, CALLS, DELAY, CALLS, EXIT_CODE))
 	os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
 
 os.chdir(SANDBOX)
@@ -111,6 +114,8 @@ import chip_utils
 
 gremlin.GUI.show_message = lambda self, message: messages.append(str(message))
 chip_utils.GUI.show_message = lambda self, message: messages.append(str(message))
+real_ask = getattr(chip_utils.GUI, 'ask', None)
+
 def _ask(self, message, button_label):
 	questions.append(message)
 	return answers.pop(0) if answers else True
@@ -169,11 +174,31 @@ def set_exit_code(code):
 		f.write(str(code))
 
 
+def set_delay(seconds):
+	"make the fake tools slow, they log `finished` when they were not stopped"
+	with open(DELAY, 'w') as f:
+		f.write(str(seconds))
+
+
+def answer_dialog(label):
+	"click the button with this label in the next message dialog"
+	def click():
+		for window in Gtk.Window.list_toplevels():
+			if isinstance(window, Gtk.MessageDialog) and window.get_visible():
+				for button in window.get_action_area().get_children():
+					if button.get_label() == label:
+						button.clicked()
+						return False
+		return True
+	GLib.timeout_add(20, click)
+
+
 @unittest.skipUnless(Gtk.init_check()[0], 'no display, use xvfb-run')
 class GuiTestCase(unittest.TestCase):
 	def setUp(self):
 		open(CALLS, 'w').close()
 		set_exit_code(0)
+		set_delay(0)
 		for list_ in (opened_ports, broken_ports, messages, questions, 
 						answers, callback_errors):
 			list_.clear()

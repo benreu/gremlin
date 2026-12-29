@@ -320,6 +320,10 @@ class GUI:
 														self.main.chip_utils_programmer, 
 														self.main.protocol)
 
+	def delete_event (self, window, event):
+		if self in self.main.running_windows:
+			return not self.main.confirm_stop(self.window)
+
 	def destroy_window (self, window):
 		self.main.chip_utils = None
 		self.run_callback = None

@@ -417,6 +417,22 @@ class GUI:
 		# choosing another board deletes the folder the program works in
 		self.builder.get_object('arduino_combo').set_sensitive(not self.running_windows)
 
+	def confirm_stop (self, window):
+		"ask before closing window, which stops the programs running in it"
+		dialog = Gtk.MessageDialog(window,
+									0,
+									Gtk.MessageType.WARNING,
+									Gtk.ButtonsType.NONE,
+									"A program is still running.\n"
+									"Closing the window stops it. A chip that is "
+									"being written can become unusable.")
+		dialog.add_button("Keep waiting", Gtk.ResponseType.CANCEL)
+		dialog.add_button("Close anyway", Gtk.ResponseType.ACCEPT)
+		dialog.set_default_response(Gtk.ResponseType.CANCEL)
+		response = dialog.run()
+		dialog.destroy()
+		return response == Gtk.ResponseType.ACCEPT
+
 	def is_busy (self):
 		"only one program at a time can use the terminal"
 		if self not in self.running_windows:
@@ -688,6 +704,9 @@ class GUI:
 		function_widget.set_visible (visible)
 
 	def delete_event (self, window, event = None):
+		# this also stops the programs of the chip utils windows
+		if self.running_windows and not self.confirm_stop(self.window):
+			return True
 		if self.source_buffer.get_modified():
 			unsaved_dialog = self.builder.get_object('unsaved_dialog')
 			response = unsaved_dialog.run()

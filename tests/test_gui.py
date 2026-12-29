@@ -146,6 +146,59 @@ class MainWindow(GuiTestCase):
 		self.assertEqual(text(), '20°C')
 
 
+class Closing(GuiTestCase):
+	"closing a window stops the program in its terminal"
+	def start_slow_write(self):
+		harness.set_delay(0.5)
+		window = self.chip_window()
+		window.write_flash_clicked(None)
+		self.assertTrue(pump_until(calls))
+		return window
+
+	def test_keep_waiting_lets_the_write_finish(self):
+		window = self.start_slow_write()
+		harness.answer_dialog('Keep waiting')
+		window.window.close()
+		self.assertTrue(pump_until(lambda: harness.messages))
+		self.assertEqual(harness.messages, ['Success'])
+		self.assertEqual(calls()[-1], 'finished')
+		self.assertTrue(window.window.get_visible())
+
+	def test_close_anyway_stops_the_write(self):
+		window = self.start_slow_write()
+		harness.answer_dialog('Close anyway')
+		window.window.close()
+		self.assertTrue(pump_until(lambda: not self.gui.running_windows))
+		self.assertTrue(self.get('arduino_combo').get_sensitive())
+		self.assertFalse(pump_until(lambda: calls('finished'), 1000))
+		self.assertEqual(harness.messages + harness.callback_errors, [])
+
+	def test_idle_chip_window_closes_without_a_question(self):
+		window = self.chip_window()
+		closed = []
+		window.window.connect('destroy', closed.append)
+		with mock.patch.object(self.gui, 'confirm_stop') as confirm_stop:
+			window.window.close()
+			self.assertTrue(pump_until(lambda: closed))
+		confirm_stop.assert_not_called()
+
+	def test_main_window_asks_when_a_chip_is_being_written(self):
+		self.start_slow_write()
+		with mock.patch.object(gremlin.Gtk, 'main_quit') as main_quit:
+			harness.answer_dialog('Keep waiting')
+			self.assertTrue(self.gui.delete_event(self.gui.window))
+			main_quit.assert_not_called()
+			harness.answer_dialog('Close anyway')
+			self.gui.delete_event(self.gui.window)
+			main_quit.assert_called_once()
+
+	def test_buttons_of_the_write_question(self):
+		window = self.chip_window()
+		for label, expected in (('Cancel', False), ('Write chip', True)):
+			harness.answer_dialog(label)
+			self.assertIs(harness.real_ask(window, 'Write?', 'Write chip'), expected)
+
+
 class ChipWindow(GuiTestCase):
 	def test_write_flash(self):
 		window = self.chip_window()
