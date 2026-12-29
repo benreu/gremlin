@@ -10,7 +10,6 @@ board was touched. **T** means there is a test marked `@known_bug('ID')`.
 
 | ID | Problem | Where |
 | --- | --- | --- |
-| H2 **T** | A fuse value typed as hex is ignored unless Enter is pressed. The window shows the typed value, the old one is written. Save stores the typed value, so the file and the chip differ. | `chip_utils.py:643`, `chip_utils.py:446` |
 | H4 | Closing the chip window or quitting during a write kills `avrdude` half way, without a warning. | `chip_utils.py:353`, `gremlin.py:660` |
 | H9 | "Write" for the whole chip also writes fuses and lock bits, without asking. Only Erase asks. *(from reading)* | `chip_utils.py:469` |
 

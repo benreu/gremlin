@@ -971,7 +971,7 @@
                                     <property name="can-focus">True</property>
                                     <property name="tooltip-text" translatable="yes">Press Enter to calculate</property>
                                     <property name="width-chars">1</property>
-                                    <signal name="activate" handler="lfuse_entry_activated" swapped="no"/>
+                                    <signal name="activate" handler="fuse_entry_activated" swapped="no"/>
                                   </object>
                                   <packing>
                                     <property name="left-attach">0</property>
@@ -984,7 +984,7 @@
                                     <property name="can-focus">True</property>
                                     <property name="tooltip-text" translatable="yes">Press Enter to calculate</property>
                                     <property name="width-chars">2</property>
-                                    <signal name="activate" handler="hfuse_entry_activated" swapped="no"/>
+                                    <signal name="activate" handler="fuse_entry_activated" swapped="no"/>
                                   </object>
                                   <packing>
                                     <property name="left-attach">1</property>
@@ -997,7 +997,7 @@
                                     <property name="can-focus">True</property>
                                     <property name="tooltip-text" translatable="yes">Press Enter to calculate</property>
                                     <property name="width-chars">2</property>
-                                    <signal name="activate" handler="efuse_entry_activated" swapped="no"/>
+                                    <signal name="activate" handler="fuse_entry_activated" swapped="no"/>
                                   </object>
                                   <packing>
                                     <property name="left-attach">2</property>
@@ -1021,7 +1021,7 @@
                                     <property name="can-focus">True</property>
                                     <property name="tooltip-text" translatable="yes">Press Enter to calculate</property>
                                     <property name="width-chars">2</property>
-                                    <signal name="activate" handler="lock_fuse_entry_activated" swapped="no"/>
+                                    <signal name="activate" handler="fuse_entry_activated" swapped="no"/>
                                   </object>
                                   <packing>
                                     <property name="left-attach">3</property>

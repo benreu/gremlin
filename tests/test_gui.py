@@ -168,11 +168,51 @@ class ChipWindow(GuiTestCase):
 		self.assertEqual(harness.messages, ['Write failed! Check output.'])
 		self.assertEqual(window.write_success_count, 0)
 
-	@known_bug('H2')
-	def test_typed_fuse_value_is_the_one_written(self):
+	def type_fuses(self, window, **values):
+		for name, text in values.items():
+			window.builder.get_object(name + '_entry').set_text(text)
+
+	def test_typed_fuse_values_are_written_without_pressing_enter(self):
 		window = self.chip_window()
-		window.builder.get_object('lfuse_entry').set_text('0x42')
-		self.assertIn('lfuse:w:0x42:m', window.get_fuses_cmd())
+		self.type_fuses(window, lfuse = '0x42', hfuse = 'd1', lk_fuse = '0x0f')
+		self.wait_for_exit(window.terminal, window.write_fuses_clicked, None)
+		self.assertEqual(calls()[0].split()[-7::2],
+			['efuse:w:0xff:m', 'lfuse:w:0x42:m', 'hfuse:w:0xd1:m', 'lock:w:0xcf:m'])
+		# unused lock bits are always written as 1, and that is shown
+		self.assertEqual(window.builder.get_object('lk_fuse_entry').get_text(), '0xcf')
+
+	def test_invalid_fuse_values_stop_every_operation(self):
+		window = self.chip_window()
+		for text in ('0x142', '-1', 'zz', ''):
+			for operation in (window.write_fuses_clicked, window.verify_fuses_clicked, 
+								window.write_chip_project_clicked):
+				self.type_fuses(window, lfuse = text)
+				operation(None)
+		pump_until(calls, 300)
+		self.assertEqual(calls(), [])
+		self.assertEqual(len(harness.messages), 12)
+		self.assertEqual(window.get_fuse_byte('lf', 8), 0x62)
+
+	def test_saved_file_has_the_typed_fuses(self):
+		window = self.chip_window()
+		window.file_name = os.path.join(harness.SANDBOX, 'project.gcp')
+		window.builder.get_object('flash_buffer').set_text(':0100000001FE\n:00000001FF\n')
+		self.type_fuses(window, lfuse = '42')
+		window.save_to_file()
+		self.assertEqual(harness.messages, [])
+		window = self.chip_window('ATmega8')
+		dialog = mock.Mock()
+		dialog.run.return_value = gremlin.Gtk.ResponseType.ACCEPT
+		dialog.get_filename.return_value = os.path.join(harness.SANDBOX, 'project.gcp')
+		get_object = window.builder.get_object
+		window.builder = mock.Mock()
+		window.builder.get_object = lambda name: dialog if name == 'file_open_dialog' else get_object(name)
+		window.load_from_file_clicked(None)
+		self.assertEqual(harness.messages, [])
+		self.assertEqual(window.chip_id, 'ATmega328P')
+		self.assertEqual(window.get_fuses_cmd().split()[1::2],
+			['efuse:w:0xff:m', 'lfuse:w:0x42:m', 'hfuse:w:0xd9:m', 'lock:w:0xff:m'])
+		self.assertEqual(window.get_hexcode_fom_flash_buffer(), ':0100000001FE\n:00000001FF')
 
 	def memories(self, command):
 		"names of the memories in an avrdude command line"

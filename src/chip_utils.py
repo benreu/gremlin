@@ -285,57 +285,32 @@ class GUI:
 	def fuse_hex_checkbuttons_toggled (self, checkbutton):
 		self.show_fuse_bytes()
 
-	def lfuse_entry_activated (self, entry):
-		try:
-			text = hex(int(entry.get_text(), 16))
-			entry.set_text(text)
-			entry.override_color(Gtk.StateFlags.NORMAL, None)
-		except ValueError as e:
-			self.show_message(str(e))
-			entry.override_color(Gtk.StateFlags.NORMAL, Gdk.RGBA(1,0,0,1))
-			return
-		for bp in range(8):
-			cb=self.builder.get_object("lf"+str(bp))
-			cb.set_active (not (int(text,16)&(1<<bp)))
+	def fuse_entry_activated (self, entry):
+		self.apply_fuse_entries()
 
-	def hfuse_entry_activated (self, entry):
-		try:
-			text = hex(int(entry.get_text(), 16))
-			entry.set_text(text)
-			entry.override_color(Gtk.StateFlags.NORMAL, None)
-		except ValueError as e:
-			self.show_message(str(e))
-			entry.override_color(Gtk.StateFlags.NORMAL, Gdk.RGBA(1,0,0,1))
-			return
-		for bp in range(8):
-			cb=self.builder.get_object("hf"+str(bp))
-			cb.set_active (not (int(text,16)&(1<<bp)))
+	def apply_fuse_entries (self):
+		"""Set the checkbuttons to the values typed in the entries. Returns 
+		False if one is not valid. Call this before using the fuses."""
+		values = []
+		for prefix, entry_name, bits in FUSE_ENTRIES:
+			entry = self.builder.get_object(entry_name)
+			try:
+				values.append((prefix, bits, self.parse_fuse_byte(entry.get_text())))
+				entry.override_color(Gtk.StateFlags.NORMAL, None)
+			except ValueError as e:
+				entry.override_color(Gtk.StateFlags.NORMAL, Gdk.RGBA(1,0,0,1))
+				self.show_message(e)
+				return False
+		# only now, because changing a checkbutton updates all entries
+		for prefix, bits, value in values:
+			self.set_fuse_byte(prefix, bits, value)
+		return True
 
-	def efuse_entry_activated (self, entry):
-		try:
-			text = hex(int(entry.get_text(), 16))
-			entry.set_text(text)
-			entry.override_color(Gtk.StateFlags.NORMAL, None)
-		except ValueError as e:
-			self.show_message(str(e))
-			entry.override_color(Gtk.StateFlags.NORMAL, Gdk.RGBA(1,0,0,1))
-			return
-		for bp in range(8):
-			cb=self.builder.get_object("ef"+str(bp))
-			cb.set_active (not (int(text,16)&(1<<bp)))
-
-	def lock_fuse_entry_activated (self, entry):
-		try:
-			text = hex(int(entry.get_text(), 16))
-			entry.set_text(text)
-			entry.override_color(Gtk.StateFlags.NORMAL, None)
-		except ValueError as e:
-			self.show_message(str(e))
-			entry.override_color(Gtk.StateFlags.NORMAL, Gdk.RGBA(1,0,0,1))
-			return
-		for bp in range(6):
-			cb=self.builder.get_object("lk"+str(bp))
-			cb.set_active (not (int(text,16)&(1<<bp)))
+	def parse_fuse_byte (self, text):
+		value = int(text, 16)
+		if not 0 <= value <= 255:
+			raise ValueError("%s is not between 0x00 and 0xff" % text)
+		return value
 
 ########################  Project load/save and chip read/write
 
@@ -404,31 +379,19 @@ class GUI:
 		try:
 			flash = config.get("DATA", "flash")
 			eeprom = config.get("DATA", "eeprom")
-			low_fuse = hex(int(config.get("DATA", "low_fuse"), 16))
-			high_fuse = hex(int(config.get("DATA", "high_fuse"), 16))
-			ext_fuse = hex(int(config.get("DATA", "ext_fuse"), 16))
-			lock_fuse = hex(int(config.get("DATA", "lock_fuse"), 16))
+			low_fuse = self.parse_fuse_byte(config.get("DATA", "low_fuse"))
+			high_fuse = self.parse_fuse_byte(config.get("DATA", "high_fuse"))
+			ext_fuse = self.parse_fuse_byte(config.get("DATA", "ext_fuse"))
+			lock_fuse = self.parse_fuse_byte(config.get("DATA", "lock_fuse"))
 		except Exception as e:
 			self.show_message(e)
 			return
 		self.builder.get_object('flash_buffer').set_text(flash)
 		self.builder.get_object('eeprom_buffer').set_text(eeprom)
-		self.builder.get_object('lfuse_entry').set_text(low_fuse)
-		self.builder.get_object('hfuse_entry').set_text(high_fuse)
-		self.builder.get_object('efuse_entry').set_text(ext_fuse)
-		self.builder.get_object('lk_fuse_entry').set_text(lock_fuse)
-		for bp in range(8):
-			cb=self.builder.get_object("lf"+str(bp))
-			cb.set_active(not (int(low_fuse,16)&(1<<bp)))
-		for bp in range(8):
-			cb=self.builder.get_object("hf"+str(bp))
-			cb.set_active(not (int(high_fuse,16)&(1<<bp)))
-		for bp in range(8):
-			cb=self.builder.get_object("ef"+str(bp))
-			cb.set_active(not (int(ext_fuse,16)&(1<<bp)))
-		for bp in range(6):
-			cb=self.builder.get_object("lk"+str(bp))
-			cb.set_active(not (int(lock_fuse,16)&(1<<bp)))
+		self.set_fuse_byte('lf', 8, low_fuse)
+		self.set_fuse_byte('hf', 8, high_fuse)
+		self.set_fuse_byte('ef', 8, ext_fuse)
+		self.set_fuse_byte('lk', 6, lock_fuse)
 		self.builder.get_object('filename_label').set_label(self.file_name)
 
 	def get_hexcode_fom_flash_buffer (self):
@@ -444,6 +407,8 @@ class GUI:
 		return buf.get_text(start_iter, end_iter, True)
 
 	def save_to_file (self):
+		if not self.apply_fuse_entries():
+			return
 		low_fuse = self.builder.get_object('lfuse_entry').get_text()
 		high_fuse = self.builder.get_object('hfuse_entry').get_text()
 		ext_fuse = self.builder.get_object('efuse_entry').get_text()
@@ -467,7 +432,7 @@ class GUI:
 			self.show_message(e)
 
 	def write_chip_project_clicked (self, button):
-		if not self.prepare():
+		if not self.prepare() or not self.apply_fuse_entries():
 			return
 		self.write_flash_to_temp_file ()
 		cmd = '%s -U flash:w:%s/flash.hex:a' % (self.main_cmd, self.work_dir)
@@ -562,7 +527,7 @@ class GUI:
 			self.read_fuses()
 
 	def verify_fuses_clicked (self, button):
-		if not self.prepare():
+		if not self.prepare() or not self.apply_fuse_entries():
 			return
 		cmd = self.get_fuses_cmd('v')
 		self.run(self.main_cmd + cmd, self.verify_finished)
@@ -590,7 +555,7 @@ class GUI:
 			self.set_fuse_byte(prefix, bits, value)
 
 	def write_fuses_clicked (self, button):
-		if not self.prepare():
+		if not self.prepare() or not self.apply_fuse_entries():
 			return
 		cmd = self.main_cmd + self.get_fuses_cmd()
 		self.run(cmd, self.write_finished)
