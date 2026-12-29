@@ -356,6 +356,7 @@ class Closing(GuiTestCase):
 	def start_slow_write(self):
 		harness.set_delay(0.5)
 		window = self.chip_window()
+		window.builder.get_object('flash_buffer').set_text(':00000001FF')
 		window.write_flash_clicked(None)
 		self.assertTrue(pump_until(calls))
 		return window
@@ -405,6 +406,37 @@ class Closing(GuiTestCase):
 
 
 class ChipWindow(GuiTestCase):
+	def chip_window(self, chip = 'ATmega328P'):
+		window = super().chip_window(chip)
+		for name in ('flash_buffer', 'eeprom_buffer'):
+			window.builder.get_object(name).set_text(':00000001FF')
+		return window
+
+	def test_empty_eeprom_box_is_skipped_when_writing_the_whole_chip(self):
+		window = self.chip_window()
+		window.builder.get_object('eeprom_buffer').set_text('\n')
+		self.wait_for_exit(window.terminal, window.write_chip_project_clicked, None)
+		self.assertEqual([word.split(':')[0] for word in calls()[0].split() if ':' in word],
+							['flash', 'efuse', 'lfuse', 'hfuse', 'lock'])
+		self.assertIn('EEPROM box is empty and will be skipped', harness.questions[0])
+		# the question is different when there is something to write
+		window.builder.get_object('eeprom_buffer').set_text(':00000001FF')
+		self.wait_for_exit(window.terminal, window.write_chip_project_clicked, None)
+		self.assertEqual(len(harness.questions), 2)
+
+	def test_empty_boxes_are_reported(self):
+		window = self.chip_window()
+		for name in ('flash_buffer', 'eeprom_buffer'):
+			window.builder.get_object(name).set_text('')
+		for operation in (window.write_flash_clicked, window.verify_flash_clicked, 
+							window.write_chip_project_clicked):
+			operation(None)
+		for operation in (window.write_eeprom_clicked, window.verify_eeprom_clicked):
+			operation(None)
+		pump_until(calls, 300)
+		self.assertEqual(calls(), [])
+		self.assertEqual(harness.messages, ['The flash box is empty'] * 3 + ['The EEPROM box is empty'] * 2)
+
 	def test_write_flash(self):
 		window = self.chip_window()
 		window.write_flash_clicked(None)

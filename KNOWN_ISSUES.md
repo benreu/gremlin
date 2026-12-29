@@ -19,7 +19,6 @@ there is a test marked `@known_bug('ID')`.
 | B18 | Only 6 of 33 chips load without an error dialog: ATmega48, 88, 168, 328P, 644P and ATtiny45. 20 have no clock settings and 25 have no brown-out widgets. | `chip_utils.py:136`, `:211` |
 | B19 | `avrdude` 7.1 has no part named ATmega164 or ATmega324 (it has ATmega164P and so on). | `AVR_fuses.xml` |
 | B20 | `custom.css` has no effect, GTK 3.20 renamed the selectors (`entry`, `textview`). | `custom.css` |
-| B21 | Writing the whole chip with an empty flash or EEPROM box passes an empty file to `avrdude`, which may stop there and leave the chip partly written. *(from reading)* | `chip_utils.py:439` |
 | B22 | Examples open in place. Compiling saves the file, so changes to an example overwrite the original. | `gremlin.py`, `populate_sketch_menus()` |
 
 Editor details: search jumps to the next match with every letter typed.

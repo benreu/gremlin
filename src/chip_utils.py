@@ -35,7 +35,7 @@ class GUI:
 	clock_combo_changed = False
 	write_success_count = 0
 	run_callback = None
-	confirmed_settings = None
+	confirmed_question = None
 	
 	def __init__(self, main ):
 
@@ -439,24 +439,32 @@ class GUI:
 	def write_chip_project_clicked (self, button):
 		if not self.prepare() or not self.apply_fuse_entries():
 			return
-		self.write_flash_to_temp_file ()
+		if not self.write_flash_to_temp_file ():
+			return
 		cmd = '%s -U flash:w:%s/flash.hex:a' % (self.main_cmd, self.work_dir)
-		self.write_eeprom_to_temp_file ()
-		cmd += ' -U eeprom:w:%s/eeprom.hex:a' % self.work_dir
+		# many projects do not use the EEPROM, avrdude fails on an empty file
+		has_eeprom = self.get_hexcode_fom_eeprom_buffer().strip() != ''
+		if has_eeprom:
+			self.write_eeprom_to_temp_file ()
+			cmd += ' -U eeprom:w:%s/eeprom.hex:a' % self.work_dir
 		cmd += self.get_fuses_cmd ()
-		if self.confirm_write_chip ():
+		if self.confirm_write_chip (has_eeprom):
 			self.run(cmd, self.write_finished)
 
-	def confirm_write_chip (self):
+	def confirm_write_chip (self, has_eeprom):
 		"""Wrong fuses or lock bits can make a chip unusable. Ask only once
 		for the same settings, to write many chips in a row."""
-		settings = "%s?\n" % self.chip_id
+		if has_eeprom:
+			question = "Write flash, EEPROM, fuses and lock bits to %s?\n" % self.chip_id
+		else:
+			question = "Write flash, fuses and lock bits to %s?\n"\
+						"The EEPROM box is empty and will be skipped.\n" % self.chip_id
 		for memory, prefix, bits in self.get_fuse_memories():
-			settings += "\n%s 0x%02x" % (memory, self.get_fuse_byte(prefix, bits))
-		if settings != self.confirmed_settings:
-			if not self.ask("Write flash, EEPROM, fuses and lock bits to " + settings, "Write chip"):
+			question += "\n%s 0x%02x" % (memory, self.get_fuse_byte(prefix, bits))
+		if question != self.confirmed_question:
+			if not self.ask(question, "Write chip"):
 				return False
-			self.confirmed_settings = settings
+			self.confirmed_question = question
 		return True
 
 	def read_chip_project_clicked (self, button):
@@ -483,22 +491,28 @@ class GUI:
 			self.run(cmd, lambda status: self.read_eeprom(status, True))
 
 	def write_flash_to_temp_file (self):
-		"write the flash in the GUI to work_dir/flash.hex"
+		"write the flash in the GUI to work_dir/flash.hex, returns False if it is empty"
 		code = self.get_hexcode_fom_flash_buffer ()
+		if code.strip() == '':
+			self.show_message("The flash box is empty")
+			return False
 		with open(self.work_dir + '/flash.hex', 'w') as fp: 
 			fp.write(code)
+		return True
 
 	def write_flash_clicked (self, button):
 		if not self.prepare():
 			return
-		self.write_flash_to_temp_file ()
+		if not self.write_flash_to_temp_file ():
+			return
 		cmd = '%s -U flash:w:%s/flash.hex:a' % (self.main_cmd, self.work_dir)
 		self.run(cmd, self.write_finished)
 
 	def verify_flash_clicked (self, button):
 		if not self.prepare():
 			return
-		self.write_flash_to_temp_file ()
+		if not self.write_flash_to_temp_file ():
+			return
 		cmd = '%s -U flash:v:%s/flash.hex:a' % (self.main_cmd, self.work_dir)
 		self.run(cmd, self.verify_finished)
 		
@@ -511,20 +525,26 @@ class GUI:
 	def verify_eeprom_clicked (self, button):
 		if not self.prepare():
 			return
-		self.write_eeprom_to_temp_file ()
+		if not self.write_eeprom_to_temp_file ():
+			return
 		cmd = '%s -U eeprom:v:%s/eeprom.hex:a' % (self.main_cmd, self.work_dir)
 		self.run(cmd, self.verify_finished)
 
 	def write_eeprom_to_temp_file (self):
-		"write the eeprom in the GUI to work_dir/eeprom.hex"
+		"write the eeprom in the GUI to work_dir/eeprom.hex, returns False if it is empty"
 		code = self.get_hexcode_fom_eeprom_buffer()
+		if code.strip() == '':
+			self.show_message("The EEPROM box is empty")
+			return False
 		with open(self.work_dir + '/eeprom.hex', 'w') as fp: 
 			fp.write(code)
+		return True
 
 	def write_eeprom_clicked (self, button):
 		if not self.prepare():
 			return
-		self.write_eeprom_to_temp_file ()
+		if not self.write_eeprom_to_temp_file ():
+			return
 		cmd = '%s -U eeprom:w:%s/eeprom.hex:a' % (self.main_cmd, self.work_dir)
 		self.run(cmd, self.write_finished)
 
