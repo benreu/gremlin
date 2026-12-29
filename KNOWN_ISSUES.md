@@ -11,7 +11,6 @@ board was touched. **T** means there is a test marked `@known_bug('ID')`.
 | ID | Problem | Where |
 | --- | --- | --- |
 | H4 | Closing the chip window or quitting during a write kills `avrdude` half way, without a warning. | `chip_utils.py:353`, `gremlin.py:660` |
-| H9 | "Write" for the whole chip also writes fuses and lock bits, without asking. Only Erase asks. *(from reading)* | `chip_utils.py:469` |
 
 ## B: broken or unfinished
 

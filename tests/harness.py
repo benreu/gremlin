@@ -68,6 +68,8 @@ import serial
 opened_ports = []		# every port the app tried to open
 broken_ports = []		# ports that raise an error when opened
 messages = []			# text of every error dialog
+questions = []			# text of every question
+answers = []			# replies to the next questions, yes when empty
 callback_errors = []	# exceptions raised inside GTK callbacks
 
 class FakeSerial:
@@ -109,6 +111,11 @@ import chip_utils
 
 gremlin.GUI.show_message = lambda self, message: messages.append(str(message))
 chip_utils.GUI.show_message = lambda self, message: messages.append(str(message))
+def _ask(self, message, button_label):
+	questions.append(message)
+	return answers.pop(0) if answers else True
+
+chip_utils.GUI.ask = _ask
 chip_utils.GUI.show_success = lambda self: messages.append('Success')
 
 _real_run = chip_utils.GUI.run
@@ -167,7 +174,8 @@ class GuiTestCase(unittest.TestCase):
 	def setUp(self):
 		open(CALLS, 'w').close()
 		set_exit_code(0)
-		for list_ in (opened_ports, broken_ports, messages, callback_errors):
+		for list_ in (opened_ports, broken_ports, messages, questions, 
+						answers, callback_errors):
 			list_.clear()
 		sys.argv = ['main.py']
 		self.gui = gremlin.GUI()

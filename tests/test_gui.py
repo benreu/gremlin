@@ -147,10 +147,6 @@ class MainWindow(GuiTestCase):
 
 
 class ChipWindow(GuiTestCase):
-	def test_factory_fuses_of_atmega328p(self):
-		self.assertEqual(self.chip_window().get_fuses_cmd().split()[1::2],
-			['efuse:w:0xff:m', 'lfuse:w:0x62:m', 'hfuse:w:0xd9:m', 'lock:w:0xff:m'])
-
 	def test_write_flash(self):
 		window = self.chip_window()
 		window.write_flash_clicked(None)
@@ -167,6 +163,98 @@ class ChipWindow(GuiTestCase):
 		pump_until(lambda: harness.messages)
 		self.assertEqual(harness.messages, ['Write failed! Check output.'])
 		self.assertEqual(window.write_success_count, 0)
+
+	def test_nothing_runs_without_a_chip(self):
+		self.chip_window(None).write_flash_clicked(None)
+		pump_until(calls, 500)
+		self.assertEqual(calls(), [])
+		self.assertEqual(harness.messages, ['Select a chip first'])
+
+	def test_only_one_operation_at_a_time(self):
+		window = self.chip_window()
+		window.write_flash_clicked(None)
+		window.write_eeprom_clicked(None)
+		pump_until(lambda: 'Success' in harness.messages)
+		self.assertEqual(harness.messages, ['Wait until avrdude has finished', 'Success'])
+		self.assertEqual(len(calls()), 1)
+
+	def test_board_cannot_change_during_a_chip_operation(self):
+		self.chip_window().write_flash_clicked(None)
+		self.assertFalse(self.get('arduino_combo').get_sensitive())
+		pump_until(lambda: harness.messages)
+		self.assertTrue(self.get('arduino_combo').get_sensitive())
+
+	def test_write_eeprom(self):
+		self.chip_window().write_eeprom_clicked(None)
+		pump_until(lambda: harness.messages)
+		self.assertIn('-U eeprom:w:%s/eeprom.hex:a' % self.gui.work_dir, calls()[0])
+		self.assertEqual(harness.messages, ['Success'])
+
+	def test_chip_info(self):
+		window = self.chip_window()
+		self.wait_for_exit(window.terminal, window.info_clicked, None)
+		self.assertEqual(calls('typed'), ['typed ' + command for command in 
+							('part', 'sig', 'd efuse', 'd hfuse', 'd lfuse', 'quit')])
+		self.assertEqual(harness.messages, [])
+
+	def test_read_flash_as_first_action(self):
+		window = self.chip_window()
+		self.wait_for_exit(window.terminal, window.read_flash_clicked, None)
+		self.assertEqual(window.get_hexcode_fom_flash_buffer(), 'flash\n')
+
+	def test_read_flash_after_changing_the_board(self):
+		window = self.chip_window()
+		self.wait_for_exit(window.terminal, window.read_flash_clicked, None)
+		self.select_board()
+		self.wait_for_exit(window.terminal, window.read_flash_clicked, None)
+		self.assertEqual(harness.messages + harness.callback_errors, [])
+
+	def test_failed_read_keeps_the_text(self):
+		window = self.chip_window()
+		window.builder.get_object('flash_buffer').set_text('old')
+		harness.set_exit_code(1)
+		self.wait_for_exit(window.terminal, window.read_flash_clicked, None)
+		self.assertEqual(window.get_hexcode_fom_flash_buffer(), 'old')
+		self.assertEqual(harness.messages, ['Read failed! Check output in terminal.'])
+
+	def test_writing_the_whole_chip_asks_once_for_the_same_fuses(self):
+		window = self.chip_window()
+		write = lambda: self.wait_for_exit(window.terminal, window.write_chip_project_clicked, None)
+		write()
+		self.assertEqual(harness.questions, ['Write flash, EEPROM, fuses and lock bits '
+			'to ATmega328P?\n\nefuse 0xff\nlfuse 0x62\nhfuse 0xd9\nlock 0xff'])
+		self.assertEqual([word.split(':')[0] for word in calls()[0].split() if ':' in word],
+							['flash', 'eeprom', 'efuse', 'lfuse', 'hfuse', 'lock'])
+		write()
+		self.assertEqual(len(harness.questions), 1)
+		window.builder.get_object('lk0').set_active(True)
+		write()
+		self.assertEqual(len(harness.questions), 2)
+
+	def test_whole_chip_is_not_written_when_cancelled(self):
+		window = self.chip_window()
+		harness.answers.append(False)
+		window.write_chip_project_clicked(None)
+		pump_until(calls, 300)
+		self.assertEqual(calls(), [])
+		self.wait_for_exit(window.terminal, window.write_chip_project_clicked, None)
+		self.assertEqual(len(harness.questions), 2)
+
+	def test_erase_asks_first(self):
+		window = self.chip_window()
+		harness.answers.append(False)
+		window.erase_chip_clicked(None)
+		pump_until(calls, 300)
+		self.assertEqual(calls(), [])
+		self.wait_for_exit(window.terminal, window.erase_chip_clicked, None)
+		self.assertEqual(calls(), ['avrdude -p ATmega328P -cstk500v2 -Pusb -e'])
+		self.assertEqual(harness.messages, ['Success'])
+
+
+class ChipFuses(GuiTestCase):
+	def test_factory_fuses_of_atmega328p(self):
+		self.assertEqual(self.chip_window().get_fuses_cmd().split()[1::2],
+			['efuse:w:0xff:m', 'lfuse:w:0x62:m', 'hfuse:w:0xd9:m', 'lock:w:0xff:m'])
 
 	def type_fuses(self, window, **values):
 		for name, text in values.items():
@@ -256,59 +344,6 @@ class ChipWindow(GuiTestCase):
 		self.assertEqual(window.get_fuses_cmd().split()[1::2],
 			['efuse:w:0xfd:m', 'lfuse:w:0xe2:m', 'hfuse:w:0xd1:m', 'lock:w:0xcf:m'])
 		self.assertEqual(window.builder.get_object('lfuse_entry').get_text(), '0xe2')
-
-	def test_nothing_runs_without_a_chip(self):
-		self.chip_window(None).write_flash_clicked(None)
-		pump_until(calls, 500)
-		self.assertEqual(calls(), [])
-		self.assertEqual(harness.messages, ['Select a chip first'])
-
-	def test_only_one_operation_at_a_time(self):
-		window = self.chip_window()
-		window.write_flash_clicked(None)
-		window.write_eeprom_clicked(None)
-		pump_until(lambda: 'Success' in harness.messages)
-		self.assertEqual(harness.messages, ['Wait until avrdude has finished', 'Success'])
-		self.assertEqual(len(calls()), 1)
-
-	def test_board_cannot_change_during_a_chip_operation(self):
-		self.chip_window().write_flash_clicked(None)
-		self.assertFalse(self.get('arduino_combo').get_sensitive())
-		pump_until(lambda: harness.messages)
-		self.assertTrue(self.get('arduino_combo').get_sensitive())
-
-	def test_write_eeprom(self):
-		self.chip_window().write_eeprom_clicked(None)
-		pump_until(lambda: harness.messages)
-		self.assertIn('-U eeprom:w:%s/eeprom.hex:a' % self.gui.work_dir, calls()[0])
-		self.assertEqual(harness.messages, ['Success'])
-
-	def test_chip_info(self):
-		window = self.chip_window()
-		self.wait_for_exit(window.terminal, window.info_clicked, None)
-		self.assertEqual(calls('typed'), ['typed ' + command for command in 
-							('part', 'sig', 'd efuse', 'd hfuse', 'd lfuse', 'quit')])
-		self.assertEqual(harness.messages, [])
-
-	def test_read_flash_as_first_action(self):
-		window = self.chip_window()
-		self.wait_for_exit(window.terminal, window.read_flash_clicked, None)
-		self.assertEqual(window.get_hexcode_fom_flash_buffer(), 'flash\n')
-
-	def test_read_flash_after_changing_the_board(self):
-		window = self.chip_window()
-		self.wait_for_exit(window.terminal, window.read_flash_clicked, None)
-		self.select_board()
-		self.wait_for_exit(window.terminal, window.read_flash_clicked, None)
-		self.assertEqual(harness.messages + harness.callback_errors, [])
-
-	def test_failed_read_keeps_the_text(self):
-		window = self.chip_window()
-		window.builder.get_object('flash_buffer').set_text('old')
-		harness.set_exit_code(1)
-		self.wait_for_exit(window.terminal, window.read_flash_clicked, None)
-		self.assertEqual(window.get_hexcode_fom_flash_buffer(), 'old')
-		self.assertEqual(harness.messages, ['Read failed! Check output in terminal.'])
 
 
 if __name__ == '__main__':

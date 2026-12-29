@@ -35,6 +35,7 @@ class GUI:
 	clock_combo_changed = False
 	write_success_count = 0
 	run_callback = None
+	confirmed_settings = None
 	
 	def __init__(self, main ):
 
@@ -439,7 +440,20 @@ class GUI:
 		self.write_eeprom_to_temp_file ()
 		cmd += ' -U eeprom:w:%s/eeprom.hex:a' % self.work_dir
 		cmd += self.get_fuses_cmd ()
-		self.run(cmd, self.write_finished)
+		if self.confirm_write_chip ():
+			self.run(cmd, self.write_finished)
+
+	def confirm_write_chip (self):
+		"""Wrong fuses or lock bits can make a chip unusable. Ask only once
+		for the same settings, to write many chips in a row."""
+		settings = "%s?\n" % self.chip_id
+		for memory, prefix, bits in self.get_fuse_memories():
+			settings += "\n%s 0x%02x" % (memory, self.get_fuse_byte(prefix, bits))
+		if settings != self.confirmed_settings:
+			if not self.ask("Write flash, EEPROM, fuses and lock bits to " + settings, "Write chip"):
+				return False
+			self.confirmed_settings = settings
+		return True
 
 	def read_chip_project_clicked (self, button):
 		if not self.prepare():
@@ -630,6 +644,19 @@ class GUI:
 		GLib.timeout_add_seconds(1, dialog.destroy)
 		dialog.run()
 
+	def ask (self, message, button_label):
+		"returns True when the button with button_label is clicked"
+		dialog = Gtk.MessageDialog(self.window,
+									0,
+									Gtk.MessageType.QUESTION,
+									Gtk.ButtonsType.NONE,
+									message)
+		dialog.add_button("Cancel", Gtk.ResponseType.CANCEL)
+		dialog.add_button(button_label, Gtk.ResponseType.ACCEPT)
+		response = dialog.run()
+		dialog.destroy()
+		return response == Gtk.ResponseType.ACCEPT
+
 	def show_message (self, message):
 		dialog = Gtk.MessageDialog(self.window,
 									0,
@@ -677,16 +704,7 @@ class GUI:
 	def erase_chip_clicked (self, button):
 		if not self.prepare():
 			return
-		dialog = Gtk.MessageDialog(self.window,
-									0,
-									Gtk.MessageType.QUESTION,
-									Gtk.ButtonsType.NONE,
-									"Chip erase!\nAre you sure?")
-		dialog.add_button("Cancel", -6)
-		dialog.add_button("Erase chip", -3)
-		response = dialog.run()
-		dialog.destroy()
-		if response == Gtk.ResponseType.ACCEPT:
+		if self.ask("Chip erase!\nAre you sure?", "Erase chip"):
 			self.run(self.main_cmd + " -e", self.erase_finished)
 
 	def erase_finished (self, result):
