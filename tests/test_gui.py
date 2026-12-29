@@ -110,14 +110,18 @@ class MainWindow(GuiTestCase):
 			self.gui.quit_activated(None)
 		main_quit.assert_called_once()
 
-	@known_bug('B9')
-	def test_usbtinyisp_uses_the_arduino_cli_programmer_id(self):
-		self.get('radiomenuitem1').set_active(True)
-		self.assertEqual(self.gui.programmer, 'usbtinyisp')
-
-	@known_bug('B10')
-	def test_compile_without_a_board(self):
-		self.gui.compile_clicked(None)
+	def test_nothing_runs_without_a_board(self):
+		self.gui.com_port = harness.FAKE_PORT
+		for action in (self.gui.compile_clicked, self.gui.upload_clicked, 
+						self.gui.burn_bootloader_activated, 
+						self.gui.upload_using_programmer_activated):
+			with self.subTest(action = action.__name__):
+				self.gui.statusbar.push(1, '')
+				action(None)
+				self.assertEqual(self.status(), 'No board selected!')
+				self.get('arduino_combo').popdown()
+		pump_until(calls, 300)
+		self.assertEqual(calls(), [])
 
 	@known_bug('B14')
 	def test_open_file_with_one_word_comment_containing_a_colon(self):
@@ -180,6 +184,18 @@ class Menus(GuiTestCase):
 		labels = lambda: [item.get_label() for item in self.get('menu5').get_children()]
 		pump_until(lambda: labels() == ['No sketches in /nonexistent'])
 		self.assertEqual(labels(), ['No sketches in /nonexistent'])
+
+	def test_programmer_menu(self):
+		self.select_board()
+		for item, programmer in (('radiomenuitem1', 'usbtinyisp'), ('radiomenuitem2', 'avrispmkii')):
+			self.get(item).activate()
+			self.wait_for_exit(self.gui.terminal, self.gui.burn_bootloader_activated, None)
+			self.assertEqual(calls()[-1], 
+				'arduino-cli burn-bootloader -b arduino:avr:uno -P ' + programmer)
+		self.get('menuitem15').activate()
+		self.assertTrue(pump_until(lambda: len(calls()) == 4))
+		self.assertEqual(calls()[-1], 'arduino-cli upload -v -b arduino:avr:uno '
+									'-P avrispmkii ./sketch/sketch.ino')
 
 	def test_edit_menu_changes_the_code(self):
 		buffer_ = self.gui.source_buffer

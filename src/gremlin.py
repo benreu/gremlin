@@ -55,6 +55,7 @@ class GUI:
 	com_port = None
 	serial_instance = None
 	run_callback = None
+	board_tag = None
 	
 	def __init__(self):
 
@@ -331,12 +332,12 @@ class GUI:
 			self.filename = "./untitled.gremlin"
 
 	def compile_clicked (self, button):
-		if self.is_busy():
+		if self.is_busy() or not self.board_is_selected():
 			return
 		self.compile_code()
 
 	def upload_clicked (self, button):
-		if self.is_busy():
+		if self.is_busy() or not self.board_is_selected():
 			return
 		if not self.com_port:
 			self.statusbar.pop(1)
@@ -385,7 +386,7 @@ class GUI:
 	def usbtinyisp_toggled (self, checkmenuitem):
 		if checkmenuitem.get_active() == True:
 			self.builder.get_object('menuitem14').set_label('Programmer (USBtinyISP)')
-			self.programmer = "-cusbtiny"
+			self.programmer = "usbtinyisp"
 			self.chip_utils_programmer = "-cusbtiny"
 			self.protocol = ""
 
@@ -475,6 +476,14 @@ class GUI:
 		dialog.destroy()
 		return response == Gtk.ResponseType.ACCEPT
 
+	def board_is_selected (self):
+		if self.board_tag:
+			return True
+		self.statusbar.pop(1)
+		self.statusbar.push(1, 'No board selected!')
+		self.builder.get_object('arduino_combo').popup()
+		return False
+
 	def is_busy (self):
 		"only one program at a time can use the terminal"
 		if self not in self.running_windows:
@@ -484,14 +493,14 @@ class GUI:
 		return True
 
 	def burn_bootloader_activated (self, menuitem):
-		if self.is_busy():
+		if self.is_busy() or not self.board_is_selected():
 			return
 		self.run(["burn-bootloader", "-b", self.board_tag, "-P", self.programmer], self.show_result)
 		self.statusbar.pop(1)
 		self.statusbar.push(1, 'Burning Bootloader ...')
 
 	def upload_using_programmer_activated (self, menuitem):
-		if self.is_busy():
+		if self.is_busy() or not self.board_is_selected():
 			return
 		if self.code_compiled == False:
 			self.compile_code(upload_using_programmer = True)
