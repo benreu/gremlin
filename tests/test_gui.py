@@ -174,9 +174,48 @@ class ChipWindow(GuiTestCase):
 		window.builder.get_object('lfuse_entry').set_text('0x42')
 		self.assertIn('lfuse:w:0x42:m', window.get_fuses_cmd())
 
-	@known_bug('H5')
-	def test_no_efuse_for_a_chip_without_one(self):
-		self.assertNotIn('efuse', self.chip_window('ATmega8').get_fuses_cmd())
+	def memories(self, command):
+		"names of the memories in an avrdude command line"
+		return [word.split(':')[0] for word in command.split() if ':' in word]
+
+	def test_only_the_fuses_of_the_chip_are_used(self):
+		for chip, expected in (('ATmega328P', ['efuse', 'lfuse', 'hfuse', 'lock']),
+								('ATmega8', ['lfuse', 'hfuse', 'lock']),
+								('ATtiny13', ['lfuse', 'hfuse', 'lock']),
+								('ATtiny12', ['fuse', 'lock'])):
+			window = self.chip_window(chip)
+			for operation in (window.write_fuses_clicked, window.verify_fuses_clicked, 
+								window.read_fuses_clicked):
+				with self.subTest(chip = chip, operation = operation.__name__):
+					self.wait_for_exit(window.terminal, operation, None)
+					self.assertEqual(self.memories(calls()[-1]), expected)
+
+	def test_changing_the_chip_forgets_the_previous_fuses(self):
+		window = self.chip_window('ATtiny85')
+		get = window.builder.get_object
+		get('ef0').set_active(True)
+		get('chip_combo').set_active_id('ATtiny12')
+		# ATtiny12 has one fuse byte, shown in the low fuse column
+		self.assertEqual(window.get_fuses_cmd(), ' -U fuse:w:0x52:m -U lock:w:0xff:m')
+		self.assertEqual(get('lf7').get_label(), 'BODLEVEL')
+		for name in ('ef0', 'hf0', 'efuse_entry', 'hfuse_entry'):
+			self.assertFalse(get(name).get_sensitive(), name)
+		self.assertEqual(get('efuse_entry').get_text(), '0xff')
+		get('chip_combo').set_active_id('ATtiny85')
+		self.assertTrue(get('ef0').get_sensitive())
+		self.assertFalse(get('ef0').get_active())
+
+	def test_read_fuses_shows_what_the_chip_has(self):
+		window = self.chip_window()
+		with mock.patch.object(window, 'run'):
+			window.read_fuses_clicked(None)
+		for memory, value in (('lfuse', '0xe2'), ('hfuse', '0xd1'), ('efuse', '0xfd'), ('lock', '0xcf')):
+			with open('%s/%s.bin' % (window.work_dir, memory), 'w') as f:
+				f.write(value + '\n')
+		window.show_fuses(0)
+		self.assertEqual(window.get_fuses_cmd().split()[1::2],
+			['efuse:w:0xfd:m', 'lfuse:w:0xe2:m', 'hfuse:w:0xd1:m', 'lock:w:0xcf:m'])
+		self.assertEqual(window.builder.get_object('lfuse_entry').get_text(), '0xe2')
 
 	def test_nothing_runs_without_a_chip(self):
 		self.chip_window(None).write_flash_clicked(None)
@@ -208,7 +247,7 @@ class ChipWindow(GuiTestCase):
 		window = self.chip_window()
 		self.wait_for_exit(window.terminal, window.info_clicked, None)
 		self.assertEqual(calls('typed'), ['typed ' + command for command in 
-							('part', 'sig', 'd lfuse', 'd hfuse', 'd efuse', 'quit')])
+							('part', 'sig', 'd efuse', 'd hfuse', 'd lfuse', 'quit')])
 		self.assertEqual(harness.messages, [])
 
 	def test_read_flash_as_first_action(self):

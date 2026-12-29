@@ -22,6 +22,13 @@ import os
 
 UI_FILE = "src/chip_utils.ui"
 
+# avrdude's names for the fuse bytes and the checkbuttons that show them.
+# Chips with a single fuse byte use the checkbuttons of the low fuse
+FUSE_WIDGETS = {'efuse': 'ef', 'lfuse': 'lf', 'hfuse': 'hf', 'fuse': 'lf'}
+# prefix of the checkbuttons, entry with the same value as hex, number of bits
+FUSE_ENTRIES = (('ef', 'efuse_entry', 8), ('lf', 'lfuse_entry', 8), 
+				('hf', 'hfuse_entry', 8), ('lk', 'lk_fuse_entry', 6))
+
 class GUI:
 	file_name = None
 	populating = False
@@ -55,6 +62,7 @@ class GUI:
 		self.SUT1 = None
 		self.clock_is_changing = False
 		self.chip_id = None
+		self.fuse_bytes = []
 		self.load_chips()
 
 
@@ -75,10 +83,27 @@ class GUI:
 
 	def chip_combo_changed (self, combo):
 		self.chip_id = combo.get_active_text()
+		self.reset_fusebits()
 		self.populate_fusebit_labels()
 		self.populate_clock_selections()
 		self.populate_BOD_detection()
 		self.load_main_cmd ()
+
+	def reset_fusebits (self):
+		"forget the previous chip, not every chip has the same fuse bytes"
+		self.fuse_bytes = []
+		self.BOD0 = self.BOD1 = self.BOD2 = None
+		self.CKSEL0 = self.CKSEL1 = self.CKSEL2 = self.CKSEL3 = None
+		self.SUT0 = self.SUT1 = None
+		self.builder.get_object('bod_detection_label').set_label('')
+		for prefix, entry, bits in FUSE_ENTRIES[:3]:
+			self.builder.get_object(entry).set_sensitive(False)
+			for bitnum in range(bits):
+				cb = self.builder.get_object(prefix + str(bitnum))
+				cb.set_label('bit %s' % bitnum)
+				cb.set_tooltip_text(None)
+				cb.set_active(False)
+				cb.set_sensitive(False)
 
 	def populate_fusebit_labels(self):
 		try:
@@ -88,35 +113,22 @@ class GUI:
 			for chip in chips.findall("AVR"):
 				if chip.get('caption') == self.chip_id:
 					for fuse in chip.findall('Fuse'):
-						fbit = fuse.get('bit')
 						fbyte = fuse.get('fuseByte')
-						if fbyte == 'hfuse':
-							cb=self.builder.get_object("hf"+fbit)
-							cb.set_label(fuse.get('name'))
-							cb.set_tooltip_text(fuse.get('desc'))
-							cb.set_active(not int(fuse.get('default')))
-						elif fbyte == 'lfuse':
-							cb=self.builder.get_object("lf"+fbit)
-							cb.set_label(fuse.get('name'))
-							cb.set_tooltip_text(fuse.get('desc'))
-							cb.set_active(not int(fuse.get('default')))
-						elif fbyte == 'efuse':
-							cb=self.builder.get_object("ef"+fbit)
-							cb.set_label(fuse.get('name'))
-							cb.set_tooltip_text(fuse.get('desc'))
-							cb.set_active(not int(fuse.get('default')))
+						prefix = FUSE_WIDGETS[fbyte]
+						if fbyte not in self.fuse_bytes:
+							self.fuse_bytes.append(fbyte)
+						cb = self.builder.get_object(prefix + fuse.get('bit'))
+						cb.set_label(fuse.get('name'))
+						cb.set_tooltip_text(fuse.get('desc'))
+						cb.set_active(not int(fuse.get('default')))
+						cb.set_sensitive(True)
+					for prefix, entry, bits in FUSE_ENTRIES[:3]:
+						used = self.builder.get_object(prefix + '0').get_sensitive()
+						self.builder.get_object(entry).set_sensitive(used)
 					break
 			else:
 				message = "Chip %s not found in xml file!" % self.chip_id 
 				self.show_message (message)
-				for bitnum in range(8):
-					bn=str(bitnum)
-					cb=self.builder.get_object("hf"+bn)	
-					cb.set_label('bit '+bn)
-					cb=self.builder.get_object("lf"+bn)	
-					cb.set_label('bit '+bn)
-					cb=self.builder.get_object("ef"+bn)	
-					cb.set_label('bit '+bn)
 		except Exception as e:
 			self.show_message ('Error in xml fuse parsing: %s' % e)
 
@@ -271,27 +283,7 @@ class GUI:
 		self.SUT0.set_active(not bool(int(config[5])))
 
 	def fuse_hex_checkbuttons_toggled (self, checkbutton):
-		fusebyte=0
-		for bn in range(8):
-			b=self.builder.get_object("ef"+str(bn))
-			fusebyte += int(not b.get_active())*pow(2,bn)
-		self.builder.get_object('efuse_entry').set_text('0x%02x' % fusebyte)
-		fusebyte=0
-		for bn in range(8):
-			b=self.builder.get_object("lf"+str(bn))
-			fusebyte += int(not b.get_active())*pow(2,bn)
-		self.builder.get_object('lfuse_entry').set_text('0x%02x' % fusebyte)
-		fusebyte=0
-		for bn in range(8):
-			b=self.builder.get_object("hf"+str(bn))
-			fusebyte += int(not b.get_active())*pow(2,bn)
-		self.builder.get_object('hfuse_entry').set_text('0x%02x' % fusebyte)
-		fusebyte=0
-		for bn in range(6):
-			b=self.builder.get_object("lk"+str(bn))
-			fusebyte += int(not b.get_active())*pow(2,bn)
-		fusebyte += 192 # blank bits
-		self.builder.get_object('lk_fuse_entry').set_text('0x%02x' % fusebyte)
+		self.show_fuse_bytes()
 
 	def lfuse_entry_activated (self, entry):
 		try:
@@ -572,27 +564,7 @@ class GUI:
 	def verify_fuses_clicked (self, button):
 		if not self.prepare():
 			return
-		fusebyte=0
-		for bn in range(8):
-			b=self.builder.get_object("ef"+str(bn))
-			fusebyte += int(not b.get_active())*pow(2,bn)
-		cmd = ' -U efuse:v:0x%02x:m' % fusebyte
-		fusebyte=0
-		for bn in range(8):
-			b=self.builder.get_object("lf"+str(bn))
-			fusebyte += int(not b.get_active())*pow(2,bn)
-		cmd += ' -U lfuse:v:0x%02x:m' % fusebyte
-		fusebyte=0
-		for bn in range(8):
-			b=self.builder.get_object("hf"+str(bn))
-			fusebyte += int(not b.get_active())*pow(2,bn)
-		cmd += ' -U hfuse:v:0x%02x:m' % fusebyte
-		fusebyte=0
-		for bn in range(6):
-			b=self.builder.get_object("lk"+str(bn))
-			fusebyte += int(not b.get_active())*pow(2,bn)
-		fusebyte += 192 # blank bits
-		cmd += ' -U lock:v:0x%02x:m' % fusebyte
+		cmd = self.get_fuses_cmd('v')
 		self.run(self.main_cmd + cmd, self.verify_finished)
 
 	def read_fuses_clicked (self, button):
@@ -601,44 +573,21 @@ class GUI:
 		self.read_fuses()
 
 	def read_fuses(self):
-		cmd = "%s -U lfuse:r:%s/low.bin:h "\
-				"-U hfuse:r:%s/high.bin:h "\
-				"-U efuse:r:%s/ext.bin:h  "\
-				"-U lock:r:%s/lock.bin:h " % (self.main_cmd, 
-												self.work_dir, 
-												self.work_dir, 
-												self.work_dir, 
-												self.work_dir)
+		cmd = self.main_cmd
+		for memory, prefix, bits in self.get_fuse_memories():
+			cmd += ' -U %s:r:%s/%s.bin:h' % (memory, self.work_dir, memory)
 		self.run(cmd, self.show_fuses)
 		
 	def show_fuses (self, result):
 		if result != 0:
 			self.show_message ("Read failed! Check output.")
 			return
-		with open(self.work_dir+'/low.bin','r') as fp:
-			lf=fp.readline()
-			self.builder.get_object('lfuse_entry').set_text(lf.strip('\n'))
-			for bp in range(8):
-				cb=self.builder.get_object("lf"+str(bp))
-				cb.set_active(not (int(lf,16)&(1<<bp)))
-		with open(self.work_dir+'/high.bin','r') as fp:
-			hf=fp.readline()
-			self.builder.get_object('hfuse_entry').set_text(hf.strip('\n'))
-			for bp in range(8):
-				cb=self.builder.get_object("hf"+str(bp))
-				cb.set_active(not (int(hf,16)&(1<<bp)))
-		with open(self.work_dir+'/ext.bin','r') as fp:
-			ef=fp.readline()
-			self.builder.get_object('efuse_entry').set_text(ef.strip('\n'))
-			for bp in range(8):
-				cb=self.builder.get_object("ef"+str(bp))
-				cb.set_active(not (int(ef,16)&(1<<bp)))
-		with open(self.work_dir+'/lock.bin','r') as fp:
-			lock=fp.readline()
-			self.builder.get_object('lk_fuse_entry').set_text(lock.strip('\n'))
-			for bp in range(6):
-				cb=self.builder.get_object("lk"+str(bp))
-				cb.set_active (not (int(lock,16)&(1<<bp)))
+		values = []
+		for memory, prefix, bits in self.get_fuse_memories():
+			with open('%s/%s.bin' % (self.work_dir, memory), 'r') as fp:
+				values.append((prefix, bits, int(fp.readline(), 16)))
+		for prefix, bits, value in values:
+			self.set_fuse_byte(prefix, bits, value)
 
 	def write_fuses_clicked (self, button):
 		if not self.prepare():
@@ -646,28 +595,38 @@ class GUI:
 		cmd = self.main_cmd + self.get_fuses_cmd()
 		self.run(cmd, self.write_finished)
 
-	def get_fuses_cmd (self):
-		fusebyte=0
-		for bn in range(8):
-			b=self.builder.get_object("ef"+str(bn))
-			fusebyte += int(not b.get_active())*pow(2,bn)
-		cmd = ' -U efuse:w:0x%02x:m' % fusebyte
-		fusebyte=0
-		for bn in range(8):
-			b=self.builder.get_object("lf"+str(bn))
-			fusebyte += int(not b.get_active())*pow(2,bn)
-		cmd += ' -U lfuse:w:0x%02x:m' % fusebyte
-		fusebyte=0
-		for bn in range(8):
-			b=self.builder.get_object("hf"+str(bn))
-			fusebyte += int(not b.get_active())*pow(2,bn)
-		cmd += ' -U hfuse:w:0x%02x:m' % fusebyte
-		fusebyte=0
-		for bn in range(6):
-			b=self.builder.get_object("lk"+str(bn))
-			fusebyte += int(not b.get_active())*pow(2,bn)
-		fusebyte += 192 # blank bits
-		cmd += ' -U lock:w:0x%02x:m' % fusebyte
+	def get_fuse_memories (self):
+		"""fuse bytes the selected chip has, and the lock byte, as a list of 
+		(avrdude's name, prefix of the checkbuttons, number of bits)"""
+		memories = [(name, prefix, 8) for name, prefix in FUSE_WIDGETS.items() 
+												if name in self.fuse_bytes]
+		return memories + [('lock', 'lk', 6)] # last, it can block the others
+
+	def get_fuse_byte (self, prefix, bits):
+		"unused bits are 1"
+		value = 255
+		for bn in range(bits):
+			if self.builder.get_object(prefix + str(bn)).get_active():
+				value -= 1 << bn
+		return value
+
+	def set_fuse_byte (self, prefix, bits, value):
+		for bn in range(bits):
+			cb = self.builder.get_object(prefix + str(bn))
+			cb.set_active(not value & (1 << bn))
+		self.show_fuse_bytes()
+
+	def show_fuse_bytes (self):
+		"write the state of the checkbuttons to the entries"
+		for prefix, entry, bits in FUSE_ENTRIES:
+			text = '0x%02x' % self.get_fuse_byte(prefix, bits)
+			self.builder.get_object(entry).set_text(text)
+
+	def get_fuses_cmd (self, operation = 'w'):
+		"avrdude arguments to write (w) or verify (v) the fuses and lock bits"
+		cmd = ''
+		for memory, prefix, bits in self.get_fuse_memories():
+			cmd += ' -U %s:%s:0x%02x:m' % (memory, operation, self.get_fuse_byte(prefix, bits))
 		return cmd
 		
 	def write_finished (self, result):
@@ -774,8 +733,11 @@ class GUI:
 	def info_clicked (self, button):
 		if not self.prepare():
 			return
-		self.run(self.main_cmd + ' -t', self.info_finished, 
-				b'part\nsig\nd lfuse\nd hfuse\nd efuse\nquit\n')
+		keys = 'part\nsig\n'
+		for fuse_byte in self.fuse_bytes:
+			keys += 'd %s\n' % fuse_byte
+		keys += 'quit\n'
+		self.run(self.main_cmd + ' -t', self.info_finished, keys.encode())
 
 	def info_finished (self, result):
 		if result != 0:

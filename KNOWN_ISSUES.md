@@ -12,7 +12,6 @@ board was touched. **T** means there is a test marked `@known_bug('ID')`.
 | --- | --- | --- |
 | H2 **T** | A fuse value typed as hex is ignored unless Enter is pressed. The window shows the typed value, the old one is written. Save stores the typed value, so the file and the chip differ. | `chip_utils.py:643`, `chip_utils.py:446` |
 | H4 | Closing the chip window or quitting during a write kills `avrdude` half way, without a warning. | `chip_utils.py:353`, `gremlin.py:660` |
-| H5 **T** | Fuse boxes the selected chip does not have keep the previous chip's values and are still written. ATmega8, 16, 32, 8515, 8535, ATtiny13 and 26 have no `efuse`. ATtiny12 and 15 have a single `fuse` byte that is ignored completely, so the window shows another chip's fuses. | `chip_utils.py:81`, `chip_utils.py:643` |
 | H9 | "Write" for the whole chip also writes fuses and lock bits, without asking. Only Erase asks. *(from reading)* | `chip_utils.py:469` |
 
 ## B: broken or unfinished
