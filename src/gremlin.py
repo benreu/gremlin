@@ -66,16 +66,6 @@ class GUI:
 		self.builder.add_from_file(UI_FILE)
 		self.builder.connect_signals(self)
 
-		style_provider = Gtk.CssProvider()
-		with open('./custom.css', 'rb') as f:
-			css_data = f.read()
-
-		style_provider.load_from_data(css_data)
-		Gtk.StyleContext.add_provider_for_screen(
-							Gdk.Screen.get_default(), 
-							style_provider,
-							Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION	)
-		
 		language_manager = GtkSource.LanguageManager()
 		self.source_view = self.builder.get_object('gtksourceview1')
 		self.source_buffer = GtkSource.Buffer()

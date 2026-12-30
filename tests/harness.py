@@ -32,7 +32,7 @@ os.environ['GSETTINGS_BACKEND'] = 'memory'
 atexit.register(shutil.rmtree, SANDBOX, True)
 tempfile.tempdir = SANDBOX
 
-for name in ('src', 'custom.css', 'AVR_fuses.xml', 'untitled.gremlin'):
+for name in ('src', 'AVR_fuses.xml', 'untitled.gremlin'):
 	os.symlink(os.path.join(REPO, name), os.path.join(SANDBOX, name))
 os.makedirs(os.path.join(SANDBOX, 'sketches'))
 os.makedirs(os.path.join(TOOLS, 'examples'))
