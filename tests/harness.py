@@ -85,6 +85,7 @@ class FakeSerial:
 		if port in broken_ports:
 			raise serial.SerialException('could not open port %s' % port)
 		self.port = self.portstr = self.name = port
+		self.baudrate = baudrate
 		self.is_open = True
 		self.chunks = []
 

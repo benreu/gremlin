@@ -53,6 +53,7 @@ class GUI:
 	terminal = None
 	com_port = None
 	serial_instance = None
+	uploading = False
 	run_callback = None
 	board_tag = None
 	path = None
@@ -257,6 +258,9 @@ class GUI:
 			menu.popup_at_pointer()
 			return
 		if not self.serial_instance:
+			if self.uploading: # opening the port would reset the Arduino
+				self.is_busy()
+				return
 			import serial_window
 			try:
 				self.serial_instance = serial_window.SerialWindowGUI(self)
@@ -543,6 +547,7 @@ class GUI:
 		self.statusbar.push(1, 'Upload Using Programmer ...')
 
 	def upload (self):
+		self.uploading = True
 		if self.serial_instance:
 			self.serial_instance.halt_serial_monitor ()
 		self.run(["upload", "-v", "-b", self.board_tag, "-p", self.com_port, "./sketch/sketch.ino"], self.upload_callback)
@@ -595,9 +600,10 @@ class GUI:
 			self.statusbar.push(1, 'Successful')
 
 	def upload_callback(self, status):
+		self.uploading = False
 		self.show_result(status)
 		if self.serial_instance:
-			self.serial_instance.show_serial_monitor ()
+			self.serial_instance.reopen_port ()
 
 	def new_activated (self, menuitem):
 		subprocess.Popen("./src/main.py")

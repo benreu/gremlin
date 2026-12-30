@@ -32,6 +32,8 @@ def create_decoder ():
 	return io.IncrementalNewlineDecoder(utf8_decoder, translate = True)
 
 class SerialWindowGUI:
+	halted = False
+
 	def __init__(self, parent):
 
 		self.builder = Gtk.Builder()
@@ -51,9 +53,7 @@ class SerialWindowGUI:
 		self.window.present()
 
 	def destroy (self):
-		if self.timeout_id:
-			GLib.source_remove(self.timeout_id)
-			self.ser.close()
+		self.close_port()
 		self.parent.serial_instance = None
 		self.window.destroy()
 	
@@ -61,15 +61,30 @@ class SerialWindowGUI:
 		self.destroy()
 
 	def serial_baud_rate_combo_changed (self, combobox):
-		if self.timeout_id:
-			GLib.source_remove(self.timeout_id)
-			self.ser.close()
-		self.show_serial_monitor ()
+		if not self.halted: # otherwise it is used after the upload
+			self.reopen_port()
 
 	def flushInput (self):
 		self.ser.flushInput ()
 
+	def close_port (self):
+		if self.timeout_id:
+			GLib.source_remove(self.timeout_id)
+			self.timeout_id = None
+			self.ser.close()
+
+	def reopen_port (self):
+		"with other settings, or after an upload"
+		self.halted = False
+		self.close_port()
+		try:
+			self.show_serial_monitor()
+		except OSError as e: # SerialException is one, the port may be gone
+			self.destroy()
+			self.parent.show_message(e)
+
 	def show_serial_monitor (self):
+		"opening the port resets the Arduino, never do this during an upload"
 		baud_rate = self.builder.get_object('comboboxtext3').get_active_id()
 		self.ser = serial.Serial(self.com_port, baud_rate)
 		self.decoder = create_decoder()
@@ -79,11 +94,15 @@ class SerialWindowGUI:
 		self.builder.get_object('textview1').set_visible(True)
 
 	def halt_serial_monitor (self):
-		GLib.source_remove(self.timeout_id)
+		"an upload needs the port, call reopen_port() after it"
+		self.halted = True
+		self.close_port()
 		self.serial_buffer.set_text('')
 		self.builder.get_object('textview1').set_visible(False)
 		
 	def scroll_to_bottom (self):
+		if not self.timeout_id: # closed in the meantime
+			return
 		if self.builder.get_object('checkbutton1').get_active() == True:
 			sw = self.builder.get_object('scrolledwindow3')
 			adj = sw.get_vadjustment()

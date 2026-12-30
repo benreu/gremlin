@@ -231,7 +231,7 @@ class MainWindow(GuiTestCase):
 		self.gui.com_port = harness.FAKE_PORT
 		self.gui.serial_monitor_button_clicked(None)
 		monitor = self.gui.serial_instance
-		self.addCleanup(monitor.window.destroy)
+		self.addCleanup(monitor.destroy)
 		return monitor
 
 	def assert_received(self, monitor, chunks, expected):
@@ -260,6 +260,75 @@ class MainWindow(GuiTestCase):
 		monitor.serial_buffer.set_text('')
 		monitor.builder.get_object('comboboxtext3').set_active_id('9600')
 		self.assert_received(monitor, [b'\xac correct'], '\ufffd correct')
+		self.assertEqual(harness.callback_errors, [])
+
+
+	def start_upload(self):
+		"returns when the fake upload runs"
+		self.select_board()
+		self.gui.com_port = harness.FAKE_PORT
+		self.gui.code_compiled = True
+		harness.set_delay(0.5)
+		self.gui.upload_clicked(None)
+		self.assertTrue(pump_until(lambda: calls('upload')))
+
+	def finish_upload(self):
+		self.assertTrue(pump_until(lambda: not self.gui.running_windows))
+		self.assertEqual(len(calls('finished')), 1)
+		self.assertEqual(self.status(), 'Successful')
+		self.assertEqual(harness.callback_errors, [])
+
+	def test_upload_has_the_port_for_itself(self):
+		monitor = self.serial_monitor()
+		first = monitor.ser
+		self.start_upload()
+		self.assertFalse(first.is_open)
+		monitor.builder.get_object('comboboxtext3').set_active_id('9600')
+		self.gui.serial_monitor_button_clicked(None)
+		harness.pump(50)
+		self.assertEqual(harness.opened_ports, [harness.FAKE_PORT])
+		self.finish_upload()
+		self.assertEqual(harness.opened_ports, [harness.FAKE_PORT] * 2)
+		self.assertEqual((monitor.ser.is_open, monitor.ser.baudrate), (True, '9600'))
+		self.assert_received(monitor, [b'hello'], 'hello')
+
+	def test_serial_monitor_does_not_open_during_an_upload(self):
+		self.start_upload()
+		self.gui.serial_monitor_button_clicked(None)
+		self.assertIsNone(self.gui.serial_instance)
+		self.assertEqual(self.status(), 'Wait until the current operation has finished')
+		self.finish_upload()
+		self.assertEqual(harness.opened_ports, [])
+		self.serial_monitor()
+		self.assertEqual(harness.opened_ports, [harness.FAKE_PORT])
+
+	def test_serial_monitor_closed_during_an_upload_stays_closed(self):
+		monitor = self.serial_monitor()
+		self.start_upload()
+		monitor.window.close()
+		self.finish_upload()
+		self.assertIsNone(self.gui.serial_instance)
+		self.assertEqual(harness.opened_ports, [harness.FAKE_PORT])
+
+	def test_port_that_is_gone_after_an_upload_is_reported(self):
+		self.serial_monitor()
+		self.start_upload()
+		harness.broken_ports.append(harness.FAKE_PORT)
+		self.finish_upload()
+		self.assertEqual(harness.messages, ['could not open port ' + harness.FAKE_PORT])
+		self.assertIsNone(self.gui.serial_instance)
+		harness.broken_ports.clear()
+		self.assertTrue(self.serial_monitor().ser.is_open)
+
+	def test_changing_the_baud_rate(self):
+		monitor = self.serial_monitor()
+		first = monitor.ser
+		monitor.builder.get_object('comboboxtext3').set_active_id('38400')
+		self.assertEqual((first.is_open, monitor.ser.is_open, monitor.ser.baudrate), (False, True, '38400'))
+		harness.broken_ports.append(harness.FAKE_PORT)
+		monitor.builder.get_object('comboboxtext3').set_active_id('9600')
+		self.assertEqual(harness.messages, ['could not open port ' + harness.FAKE_PORT])
+		self.assertIsNone(self.gui.serial_instance)
 		self.assertEqual(harness.callback_errors, [])
 
 
