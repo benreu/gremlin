@@ -49,6 +49,7 @@ There is no build step, linter or CI. Packages are listed in `README`.
 | `src/parser.py` | Gremlin syntax to Arduino C++ |
 | `src/chip_utils.py` | Chip window: flash, EEPROM, fuses, lock bits, `.gcp` files |
 | `src/avr_batch.py` | Script that writes every chip put in the socket, for batch mode |
+| `src/typed_combo.py` | Finds a row of a combo box by typing, for boards and chips |
 | `src/serial_window.py` | Serial monitor (receive only) |
 | `src/view_log.py` | Shows `log.txt`, which only `run.sh` writes |
 | `src/preferences.py` | Reads and writes `preferences.ini`, and the dialog for it |
@@ -106,9 +107,10 @@ There is no build step, linter or CI. Packages are listed in `README`.
 - **Only one program may run in a terminal at a time.** In the main window check
   `is_busy()`, in the chip window `prepare()`. Start programs with `run()`, never
   with `spawn_async()` directly. Overlapping programs once made Gremlin upload in an endless loop.
-- **Typing in the chip box emits `changed`** for every letter, and `ATmega8` is on
-  the way to `ATmega88`. Only an active row in `chip_combo` is a selection.
-  `check_typed_chip()` stops operations while the box shows anything else.
+- **Typing in the board and chip boxes emits `changed`** for every letter, and
+  `ATmega8` is on the way to `ATmega88`. Only `TypedCombo.changed()` tells whether
+  something was selected. `board_is_selected()` and `check_typed_chip()` stop
+  operations while the box shows anything else.
 - **VTE and GTK take byte lengths**, not `len(str)`. Pass `-1` for text and
   `bytes` to `feed_child()`.
 - **Exceptions in callbacks are only printed.** In a `GLib.timeout_add` callback

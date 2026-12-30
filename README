@@ -7,7 +7,7 @@ A lightweight IDE for Arduino and AVR chips, written in Python and GTK 3.
   braces, no semicolons (see untitled.gremlin)
 - Compile and upload with arduino-cli
 - Read, write and verify flash, EEPROM, fuses and lock bits with avrdude
-- Find a chip by typing part of its name, 328 is enough for ATmega328P
+- Find a board or chip by typing part of its name, 328 is enough for ATmega328P
 - Write many chips in a row: turn on Batch mode in the chip window, click Write
   batch, and swap the chips when the terminal says so
 - Watch the serial port

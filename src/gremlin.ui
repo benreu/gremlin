@@ -11,6 +11,17 @@
       <column type="gchararray"/>
     </columns>
   </object>
+  <object class="GtkEntryCompletion" id="arduino_completion">
+    <property name="model">arduino_store</property>
+    <property name="text-column">0</property>
+    <signal name="match-selected" handler="arduino_match_selected" swapped="no"/>
+    <child>
+      <object class="GtkCellRendererText"/>
+      <attributes>
+        <attribute name="text">0</attribute>
+      </attributes>
+    </child>
+  </object>
   <object class="GtkCheckButton" id="checkbutton1">
     <property name="label" translatable="yes">Don't ask to save for this project</property>
     <property name="visible">True</property>
@@ -536,12 +547,19 @@
                 <property name="visible">True</property>
                 <property name="can-focus">False</property>
                 <property name="model">arduino_store</property>
+                <property name="has-entry">True</property>
+                <property name="entry-text-column">0</property>
+                <property name="id-column">1</property>
                 <signal name="changed" handler="arduino_combo_changed" swapped="no"/>
-                <child>
-                  <object class="GtkCellRendererText"/>
-                  <attributes>
-                    <attribute name="text">0</attribute>
-                  </attributes>
+                <child internal-child="entry">
+                  <object class="GtkEntry" id="arduino_entry">
+                    <property name="visible">True</property>
+                    <property name="can-focus">True</property>
+                    <property name="width-chars">24</property>
+                    <property name="completion">arduino_completion</property>
+                    <signal name="activate" handler="arduino_entry_activated" swapped="no"/>
+                    <signal name="notify::is-focus" handler="arduino_entry_focus_changed" swapped="no"/>
+                  </object>
                 </child>
               </object>
               <packing>

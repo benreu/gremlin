@@ -249,6 +249,24 @@ class GuiTestCase(unittest.TestCase):
 	def select_board(self):
 		self.get('arduino_combo').set_active(0)
 
+	def type_in(self, entry, text, key = None):
+		"type in a box, and then press Enter or Tab"
+		entry.grab_focus()
+		entry.set_text(text)
+		if key == 'Enter':
+			entry.activate()
+		elif key == 'Tab':
+			entry.get_toplevel().child_focus(Gtk.DirectionType.TAB_FORWARD)
+
+	def assert_box(self, entry, selected, *expected):
+		"check the text in the box, whether it is red, and the result of selected()"
+		def state():
+			color = entry.get_style_context().get_color(Gtk.StateFlags.NORMAL)
+			return entry.get_text(), color.to_string() == 'rgb(255,0,0)', selected()
+		pump_until(lambda: state() == expected, 1500)	# the color fades in
+		pump(50)
+		self.assertEqual(state(), expected)
+
 	def wait_for_exit(self, terminal, function, *args):
 		"call function and wait until the program it starts in terminal has ended"
 		exits = []

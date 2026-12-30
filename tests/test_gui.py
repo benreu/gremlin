@@ -124,6 +124,98 @@ class MainWindow(GuiTestCase):
 		pump_until(calls, 300)
 		self.assertEqual(calls(), [])
 
+	def add_boards(self):
+		"select the Arduino Uno in a list with more boards"
+		for name in ('Uno WiFi', 'Mega ADK', 'Yún'):
+			self.get('arduino_store').append(['Arduino ' + name, 'arduino:avr:' + name.lower()])
+		self.select_board()
+
+	def type_board(self, text, key = None):
+		self.type_in(self.get('arduino_entry'), text, key)
+
+	def assert_board_box(self, *expected):
+		"check the text in the box, whether it is red, and the selected board"
+		self.assert_box(self.get('arduino_entry'), lambda: self.gui.board_tag, *expected)
+
+	def test_typing_does_not_select_a_board(self):
+		self.add_boards()
+		self.gui.code_compiled = True
+		folder = self.gui.work_dir
+		for text in ('Arduino Mega ADK', 'mega', ''):
+			self.type_board(text)
+			self.assert_board_box(text, False, 'arduino:avr:uno')
+		self.type_board('arduino uno', 'Enter')
+		self.assert_board_box('Arduino Uno', False, 'arduino:avr:uno')
+		# selecting another board deletes these
+		self.assertEqual((self.gui.work_dir, self.gui.code_compiled), (folder, True))
+		self.assertTrue(os.path.isdir(folder))
+
+	def test_enter_or_leaving_the_box_selects_the_typed_board(self):
+		self.add_boards()
+		for key in ('Enter', 'Tab'):
+			for text, expected in (('mega', ('Arduino Mega ADK', False, 'arduino:avr:mega adk')),
+									('yun', ('Arduino Yún', False, 'arduino:avr:yún')),
+									('uno', ('uno', True, 'arduino:avr:yún')),
+									('', ('Arduino Yún', False, 'arduino:avr:yún')),
+									('ARDUINO UNO', ('Arduino Uno', False, 'arduino:avr:uno'))):
+				with self.subTest(key = key, text = text):
+					folder = self.gui.work_dir
+					self.type_board(text, key)
+					self.assert_board_box(*expected)
+					self.assertEqual(self.gui.work_dir != folder, text not in ('uno', ''))
+		self.assertEqual(harness.messages + harness.callback_errors, [])
+
+	def test_board_suggestions(self):
+		self.add_boards()
+		completion = self.get('arduino_completion')
+		store = self.get('arduino_store')
+		for box in (completion, self.get('arduino_combo')):
+			self.assertEqual(len(box.get_cells()), 1)
+		# GTK splits the accents from the letters before it calls this
+		for text, expected in (('uno', ['Uno', 'Uno WiFi']), ('yu\u0301n', ['Yún']), ('yun', ['Yún'])):
+			self.assertEqual([row[0] for row in store if self.gui.board_box.is_match(completion, text, row.iter)],
+							['Arduino ' + name for name in expected])
+		self.type_board('uno')
+		self.assertTrue(completion.emit('match-selected', store, store[1].iter))
+		self.assert_board_box('Arduino Uno WiFi', False, 'arduino:avr:uno wifi')
+
+	def test_nothing_runs_while_the_box_shows_another_board(self):
+		self.add_boards()
+		self.gui.com_port = harness.FAKE_PORT
+		for action in (self.gui.compile_clicked, self.gui.upload_clicked,
+						self.gui.burn_bootloader_activated,
+						self.gui.upload_using_programmer_activated,
+						lambda menuitem: harness.click(self.get('button2'))):
+			with self.subTest(action = action.__name__):
+				self.gui.statusbar.push(1, '')
+				self.type_board('mega')
+				action(None)
+				self.assertEqual(self.status(), "Press Enter to select the board 'mega'")
+				self.assertTrue(self.get('arduino_entry').is_focus())
+				self.assert_board_box('mega', False, 'arduino:avr:uno')
+		pump_until(calls, 300)
+		self.assertEqual(calls(), [])
+
+	def test_typed_board_is_not_selected_while_a_chip_is_written(self):
+		# the box loses the focus when it is disabled, and selecting a board
+		# would delete the file that is being written
+		self.add_boards()
+		window = self.chip_window()
+		window.builder.get_object('flash_buffer').set_text(':00000001FF')
+		self.type_board('mega')
+		folder = self.gui.work_dir
+		harness.set_delay(0.5)
+		window.write_flash_clicked(None)
+		self.assertTrue(pump_until(calls))
+		harness.pump(100)
+		self.assertFalse(self.get('arduino_entry').is_focus())
+		self.assertTrue(os.path.exists(folder + '/flash.hex'))
+		self.assert_board_box('mega', False, 'arduino:avr:uno')
+		self.assertTrue(pump_until(lambda: not self.gui.running_windows))
+		self.assertEqual(self.gui.work_dir, folder)
+		self.type_board('mega', 'Enter')
+		self.assert_board_box('Arduino Mega ADK', False, 'arduino:avr:mega adk')
+
 	def test_only_functions_are_listed(self):
 		self.gui.filename = os.path.join(harness.SANDBOX, 'todo.gremlin')
 		with open(self.gui.filename, 'w') as f:
@@ -425,24 +517,11 @@ class ChipWindow(GuiTestCase):
 		return window
 
 	def type_chip(self, window, text, key = None):
-		"type in the chip box, and then press Enter or Tab"
-		entry = window.builder.get_object('chip_entry')
-		entry.grab_focus()
-		entry.set_text(text)
-		if key == 'Enter':
-			entry.activate()
-		elif key == 'Tab':
-			window.builder.get_object('lfuse_entry').grab_focus()
+		self.type_in(window.builder.get_object('chip_entry'), text, key)
 
 	def assert_chip_box(self, window, *expected):
 		"check the text in the box, whether it is red, and the selected chip"
-		entry = window.builder.get_object('chip_entry')
-		def state():
-			color = entry.get_style_context().get_color(gremlin.Gtk.StateFlags.NORMAL)
-			return entry.get_text(), color.to_string() == 'rgb(255,0,0)', window.chip_id
-		pump_until(lambda: state() == expected, 1500)	# the color fades in
-		harness.pump(50)
-		self.assertEqual(state(), expected)
+		self.assert_box(window.builder.get_object('chip_entry'), lambda: window.chip_id, *expected)
 
 	def test_typing_does_not_select_a_chip(self):
 		window = self.chip_window()
@@ -462,7 +541,7 @@ class ChipWindow(GuiTestCase):
 		for text, expected in (('328', ['ATmega328P']), ('tiny8', ['ATtiny85']), ('xyz', []),
 								('atmega8', ['ATmega8', 'ATmega88', 'ATmega8515', 'ATmega8535'])):
 			self.assertEqual([row[0] for row in completion.get_model()
-							if window.chip_matches(completion, text, row.iter)], expected)
+							if window.chip_box.is_match(completion, text, row.iter)], expected)
 		model = completion.get_model()
 		row, = [row.iter for row in model if row[0] == 'ATmega88']
 		self.type_chip(window, '88')

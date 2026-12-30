@@ -23,7 +23,7 @@ from multiprocessing import Queue, Process
 from queue import Empty
 from subprocess import Popen, PIPE, STDOUT
 import serial
-import parser, chip_utils, preferences
+import parser, chip_utils, preferences, typed_combo
 
 UI_FILE = "src/gremlin.ui"
 
@@ -91,6 +91,7 @@ class GUI:
 		self.search_settings.set_wrap_around (True)
 		self.search_mark = Gtk.TextMark()
 
+		self.board_box = typed_combo.TypedCombo(self.builder.get_object('arduino_combo'))
 		self.window = self.builder.get_object('window')
 		self.statusbar = self.builder.get_object('statusbar1')
 		self.search_grid = self.builder.get_object('grid1')
@@ -260,6 +261,8 @@ class GUI:
 		selected_board = self.board_tag
 		store = self.builder.get_object("arduino_store")
 		store.clear()
+		self.board_box.clear()
+		self.board_tag = None
 		try:
 			output = subprocess.check_output([self.exe, "board", "listall"])
 		except (OSError, subprocess.CalledProcessError) as e:
@@ -368,19 +371,25 @@ class GUI:
 			return
 		parser.view_code(file_location)
 		
+	def arduino_match_selected (self, completion, model, row):
+		return self.board_box.match_selected(model, row)
+
+	def arduino_entry_activated (self, entry):
+		self.board_box.select_typed()
+
+	def arduino_entry_focus_changed (self, entry, is_focus):
+		self.board_box.focus_changed()
+
 	def arduino_combo_changed(self, combo):
+		if not self.board_box.changed():
+			return
 		if self.work_dir and os.path.exists(self.work_dir):
 			shutil.rmtree(self.work_dir)
 		self.work_dir = None
 		self.check_work_dir()
 		self.code_compiled = False
-		self.board_tag = None
-		iter_ = combo.get_active_iter()
-		if iter_ == None:
-			return
-		model = combo.get_model()
-		self.chip_name = model[iter_][0]
-		self.board_tag = model[iter_][1]
+		self.chip_name = self.board_box.selected_name
+		self.board_tag = self.board_box.selected_id
 		self.chip_tag = '-p' + self.chip_name
 
 	def ispmkii_toggled (self, checkmenuitem):
@@ -484,6 +493,11 @@ class GUI:
 		return response == Gtk.ResponseType.ACCEPT
 
 	def board_is_selected (self):
+		if not self.board_box.is_settled():
+			self.statusbar.pop(1)
+			self.statusbar.push(1, "Press Enter to select the board '%s'" % self.board_box.get_text())
+			self.board_box.entry.grab_focus_without_selecting()
+			return False
 		if self.board_tag:
 			return True
 		self.statusbar.pop(1)

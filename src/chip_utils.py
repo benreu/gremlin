@@ -24,6 +24,7 @@ import shlex
 import shutil
 import sys
 import tempfile
+import typed_combo
 
 UI_FILE = "src/chip_utils.ui"
 
@@ -50,7 +51,7 @@ class GUI:
 		self.builder = Gtk.Builder()
 		self.builder.add_from_file(UI_FILE)
 		self.builder.connect_signals(self)
-		self.builder.get_object('chip_completion').set_match_func(self.chip_matches)
+		self.chip_box = typed_combo.TypedCombo(self.builder.get_object('chip_combo'))
 
 		self.terminal = Vte.Terminal()
 		self.terminal.set_scroll_on_output(True)
@@ -88,70 +89,28 @@ class GUI:
 		except Exception as e:
 			self.show_message ('Error in xml fuse parsing: %s' % e)
 
-	def chip_matches (self, completion, text, row):
-		"whether to suggest this row, GTK passes the text in lower case"
-		return text in self.builder.get_object('chip_store')[row][0].lower()
-
 	def chip_match_selected (self, completion, model, row):
-		self.builder.get_object('chip_combo').set_active_id(model[row][0])
-		return True
+		return self.chip_box.match_selected(model, row)
 
 	def chip_entry_activated (self, entry):
-		self.select_typed_chip()
+		self.chip_box.select_typed()
 
 	def chip_entry_focus_changed (self, entry, is_focus):
-		"this is not called when the user switches to another window"
-		if entry.is_focus():
-			return
-		event = Gtk.get_current_event()
-		clicked = event != None and event.type != Gdk.EventType.KEY_PRESS
-		# later, because selecting a chip can open a dialog, but before redrawing
-		# and before the mouse button is released
-		GLib.idle_add(self.chip_entry_left, clicked, priority = GLib.PRIORITY_DEFAULT)
-
-	def chip_entry_left (self, clicked):
-		if not self.window.get_visible(): # it also loses the focus when closing
-			return False
-		# The click on a button is not finished yet. With another chip it would
-		# write or save fuses that were not on the screen when it was clicked.
-		# check_typed_chip() stops it instead.
-		if not clicked or type(self.window.get_focus()) != Gtk.Button:
-			self.select_typed_chip()
-		return False
-
-	def select_typed_chip (self):
-		"""Select the chip that was typed. Part of the name is enough if no
-		other chip has it, otherwise the text turns red."""
-		entry = self.builder.get_object('chip_entry')
-		text = entry.get_text().strip().lower()
-		names = [row[0] for row in self.builder.get_object('chip_store')]
-		if text == '':
-			matches = [self.chip_id] if self.chip_id else []
-		else:
-			matches = [name for name in names if name.lower() == text] or\
-						[name for name in names if text in name.lower()]
-		if len(matches) == 1:
-			self.builder.get_object('chip_combo').set_active_id(matches[0])
-		elif text != '':
-			entry.override_color(Gtk.StateFlags.NORMAL, Gdk.RGBA(1,0,0,1))
+		self.chip_box.focus_changed()
 
 	def check_typed_chip (self):
 		"""Returns False if the box shows something else than the selected chip.
 		Do not select it here, the user has to see the fuses of a chip first."""
-		text = self.builder.get_object('chip_entry').get_text().strip()
-		if text == (self.chip_id or ''):
+		if self.chip_box.is_settled():
 			return True
 		self.show_message("'%s' is not the selected chip. Press Enter in the box, "
-							"or pick a chip from the list" % text)
+							"or pick a chip from the list" % self.chip_box.get_text())
 		return False
 
 	def chip_combo_changed (self, combo):
-		"also called for every letter typed, then there is no active row"
-		self.builder.get_object('chip_entry').override_color(Gtk.StateFlags.NORMAL, None)
-		chip_id = combo.get_active_id()
-		if chip_id in (None, self.chip_id): # keep the fuses
+		if not self.chip_box.changed(): # keep the fuses
 			return
-		self.chip_id = chip_id
+		self.chip_id = self.chip_box.selected_id
 		self.reset_fusebits()
 		self.populate_fusebit_labels()
 		self.populate_clock_selections()
