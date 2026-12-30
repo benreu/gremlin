@@ -422,6 +422,37 @@ class MainWindow(GuiTestCase):
 		self.assertIsNone(self.gui.serial_instance)
 		self.assertEqual(harness.callback_errors, [])
 
+	def test_unplugging_the_arduino_keeps_the_received_text(self):
+		monitor = self.serial_monitor()
+		baud_rates = monitor.builder.get_object('comboboxtext3')
+		self.assert_received(monitor, [b'last words'], 'last words')
+		harness.broken_ports.append(harness.FAKE_PORT)
+		self.assertTrue(pump_until(lambda: harness.messages))
+		harness.pump(50)
+		self.assertEqual(len(harness.messages), 1)
+		self.assertIn('Lost the connection to %s: [Errno 5]' % harness.FAKE_PORT, harness.messages[0])
+		self.assertFalse(monitor.ser.is_open)
+		self.assertTrue(monitor.window.get_visible())
+		self.assertEqual(monitor.serial_buffer.get_property('text'), 'last words')
+		self.assertFalse(baud_rates.get_sensitive())
+		# plugged in again
+		harness.broken_ports.clear()
+		monitor.window.close()
+		harness.pump(50)
+		self.assertIsNone(self.gui.serial_instance)
+		self.assert_received(self.serial_monitor(), [b'hello'], 'hello')
+		self.assertEqual(harness.callback_errors, [])
+
+	def test_unplugged_serial_monitor_connects_after_an_upload(self):
+		monitor = self.serial_monitor()
+		harness.broken_ports.append(harness.FAKE_PORT)
+		self.assertTrue(pump_until(lambda: harness.messages))
+		harness.broken_ports.clear()
+		self.start_upload()
+		self.finish_upload()
+		self.assertTrue(monitor.builder.get_object('comboboxtext3').get_sensitive())
+		self.assert_received(monitor, [b'hello'], 'hello')
+
 
 class Menus(GuiTestCase):
 	def test_every_menu_item_does_something(self):

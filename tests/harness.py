@@ -9,6 +9,7 @@ before gremlin or chip_utils:
 * error dialogs are collected in `messages` instead of blocking the test
 """
 import atexit
+import errno
 import glob
 import os
 import shutil
@@ -73,7 +74,7 @@ from gi.repository import Gtk, Gdk, GLib, GObject
 import serial
 
 opened_ports = []		# every port the app tried to open
-broken_ports = []		# ports that raise an error when opened
+broken_ports = []		# ports that raise an error when opened or read
 messages = []			# text of every error dialog
 questions = []			# text of every question
 answers = []			# replies to the next questions, yes when empty
@@ -90,6 +91,8 @@ class FakeSerial:
 		self.chunks = []
 
 	def inWaiting(self):
+		if self.port in broken_ports:
+			raise OSError(errno.EIO, 'Input/output error')	# as from pyserial
 		return len(self.chunks[0]) if self.chunks else 0
 
 	in_waiting = property(inWaiting)

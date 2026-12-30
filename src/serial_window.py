@@ -32,7 +32,7 @@ def create_decoder ():
 	return io.IncrementalNewlineDecoder(utf8_decoder, translate = True)
 
 class SerialWindowGUI:
-	halted = False
+	halted = False	# during an upload, or when the connection is lost
 
 	def __init__(self, parent):
 
@@ -91,6 +91,7 @@ class SerialWindowGUI:
 		if self.ser.inWaiting () > 0:
 			self.ser.flushInput ()
 		self.timeout_id = GLib.timeout_add(10, self.retrieve_serial)
+		self.builder.get_object('comboboxtext3').set_sensitive(True)
 		self.builder.get_object('textview1').set_visible(True)
 
 	def halt_serial_monitor (self):
@@ -100,6 +101,14 @@ class SerialWindowGUI:
 		self.serial_buffer.set_text('')
 		self.builder.get_object('textview1').set_visible(False)
 		
+	def connection_lost (self, error):
+		"the window stays open, to read and copy what was received"
+		self.halted = True
+		self.close_port()
+		self.builder.get_object('comboboxtext3').set_sensitive(False)
+		self.parent.show_message("Lost the connection to %s: %s\nTo connect again, close the "
+								"serial monitor and open it." % (self.com_port, error))
+
 	def scroll_to_bottom (self):
 		if not self.timeout_id: # closed in the meantime
 			return
@@ -110,11 +119,15 @@ class SerialWindowGUI:
 		
 
 	def retrieve_serial (self):
-		while self.ser.inWaiting () > 0:
-			text = self.decoder.decode(self.ser.read(self.ser.inWaiting()))
-			text = text.replace('\0', '\ufffd') # GTK stops at a zero
-			end_iter = self.serial_buffer.get_end_iter()
-			self.serial_buffer.insert (end_iter, text, -1)
+		try:
+			while self.ser.inWaiting () > 0:
+				text = self.decoder.decode(self.ser.read(self.ser.inWaiting()))
+				text = text.replace('\0', '\ufffd') # GTK stops at a zero
+				end_iter = self.serial_buffer.get_end_iter()
+				self.serial_buffer.insert (end_iter, text, -1)
+		except OSError as e: # the Arduino was unplugged
+			self.connection_lost(e)
+			return False
 		GLib.idle_add (self.scroll_to_bottom)
 		return True
 
