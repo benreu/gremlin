@@ -696,38 +696,28 @@ class GUI:
 			self.window.set_title( "%s Gremlin" % final_name)
 
 	def on_key_press(self, view, event):
-		"""Check if the key press is 'Return' or 'Backspace' and indent or
-		un-indent accordingly. """
-		key_name = Gdk.keyval_name(event.keyval)
-		if key_name not in ('Return', 'Backspace') or \
+		"""Check if the key press is 'Return' and indent or un-indent the new
+		line accordingly. """
+		if Gdk.keyval_name(event.keyval) != 'Return' or \
 			len(self.source_buffer.get_selection_bounds()) != 0:
 			# If some text is selected we want the default behavior of Return
-			# and Backspace so we do nothing
+			# so we do nothing
 			return
 		if view.get_insert_spaces_instead_of_tabs():
 			self.indent = ' ' * view.props.tab_width
 		else:
 			self.indent = '\t'
-		if key_name == 'Return':
-			line = self._get_current_line(self.source_buffer)
-			old_indent = line[:len(line) - len(line.lstrip())]
-			if line.endswith(':'):
-				self.source_buffer.insert_at_cursor('\n' + old_indent + self.indent)
-				return True
-			elif re.match(r'(return|break|continue|pass)\b', line.lstrip()):
-				# the end of a block, unless it is not indented or with something else
-				new_indent = old_indent.removesuffix(self.indent)
-				self.source_buffer.insert_at_cursor('\n' + new_indent)
-				self._scroll_to_cursor(self.source_buffer, view)
-				return True
-		if key_name == 'BackSpace':
-			line = self._get_current_line(self.source_buffer)
-			if line.strip() == '' and line != '':
-				length = len(self.indent)
-				nb_to_delete = len(line) % length or length
-				self._delete_before_cursor(self.source_buffer, nb_to_delete)
-				self._scroll_to_cursor(self.source_buffer, view)
-				return True
+		line = self._get_current_line(self.source_buffer)
+		old_indent = line[:len(line) - len(line.lstrip())]
+		if line.endswith(':'):
+			self.source_buffer.insert_at_cursor('\n' + old_indent + self.indent)
+			return True
+		elif re.match(r'(return|break|continue|pass)\b', line.lstrip()):
+			# the end of a block, unless it is not indented or with something else
+			new_indent = old_indent.removesuffix(self.indent)
+			self.source_buffer.insert_at_cursor('\n' + new_indent)
+			self._scroll_to_cursor(self.source_buffer, view)
+			return True
 
 	def _get_current_line(self, buffer):
 		iter_cursor = self._get_iter_cursor(buffer)

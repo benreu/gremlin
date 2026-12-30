@@ -24,7 +24,6 @@ there is a test marked `@known_bug('ID')`.
 
 | ID | Problem | Where |
 | --- | --- | --- |
-| B32 | The code for Backspace never runs (`Backspace` should be `BackSpace`), and it calls a method that does not exist. | `gremlin.py:702` |
 | B33 | Search and Replace ignore upper and lower case, so replacing `temp` also changes `TEMP`. | `gremlin.py:82` |
 
 ## Missing features

@@ -414,6 +414,16 @@ class MainWindow(GuiTestCase):
 				self.assertEqual(code.get_property('text'), line + '\n' + indent)
 		self.assertEqual(harness.callback_errors, [])
 
+	def test_backspace_removes_one_level(self):
+		code = self.gui.source_buffer
+		for text, expected in (('\t\t', '\t'), ('\t', ''), ('\tx', '\t')):
+			with self.subTest(text = text):
+				code.set_text(text)
+				code.place_cursor(code.get_end_iter())
+				harness.press(self.gui.source_view, 'BackSpace')
+				self.assertEqual(code.get_property('text'), expected)
+		self.assertEqual(harness.callback_errors, [])
+
 	def test_go_to_line(self):
 		code = self.gui.source_buffer
 		entry = self.get('entry2')
