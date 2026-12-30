@@ -23,7 +23,7 @@ from multiprocessing import Queue, Process
 from queue import Empty
 from subprocess import Popen, PIPE, STDOUT
 import serial
-import parser, chip_utils, preferences, typed_combo
+import parser, chip_utils, preferences, terminal, typed_combo
 
 UI_FILE = "src/gremlin.ui"
 
@@ -96,8 +96,7 @@ class GUI:
 		self.statusbar = self.builder.get_object('statusbar1')
 		self.search_grid = self.builder.get_object('grid1')
 		
-		self.terminal = Vte.Terminal()
-		self.terminal.set_scroll_on_output(True)
+		self.terminal = terminal.Terminal()
 		self.terminal.connect('child-exited', self.run_finished)
 		self.builder.get_object('scrolledwindow2').add(self.terminal)
 		self.window.show_all()

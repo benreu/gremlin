@@ -24,6 +24,7 @@ import shlex
 import shutil
 import sys
 import tempfile
+import terminal
 import typed_combo
 
 UI_FILE = "src/chip_utils.ui"
@@ -53,8 +54,7 @@ class GUI:
 		self.builder.connect_signals(self)
 		self.chip_box = typed_combo.TypedCombo(self.builder.get_object('chip_combo'))
 
-		self.terminal = Vte.Terminal()
-		self.terminal.set_scroll_on_output(True)
+		self.terminal = terminal.Terminal()
 		self.terminal.connect('child-exited', self.run_finished)
 		self.builder.get_object('scrolledwindow').add(self.terminal)
 		self.window = self.builder.get_object('window1')

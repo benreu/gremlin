@@ -33,6 +33,7 @@ xvfb-run -a python3 -m unittest test_gui.Closing &
 xvfb-run -a python3 -m unittest test_gui.ChipWindow &
 xvfb-run -a python3 -m unittest test_gui.ChipFuses &
 xvfb-run -a python3 -m unittest test_gui.BatchMode &
+xvfb-run -a python3 -m unittest test_gui.Terminals &
 wait)
 
 ./src/main.py [file]                                  # the real app, see Safety
@@ -49,6 +50,7 @@ There is no build step, linter or CI. Packages are listed in `README`.
 | `src/parser.py` | Gremlin syntax to Arduino C++ |
 | `src/chip_utils.py` | Chip window: flash, EEPROM, fuses, lock bits, `.gcp` files |
 | `src/avr_batch.py` | Script that writes every chip put in the socket, for batch mode |
+| `src/terminal.py` | Terminal that shows the output of the programs, with copying |
 | `src/typed_combo.py` | Finds a row of a combo box by typing, for boards and chips |
 | `src/serial_window.py` | Serial monitor (receive only) |
 | `src/view_log.py` | Shows `log.txt`, which only `run.sh` writes |

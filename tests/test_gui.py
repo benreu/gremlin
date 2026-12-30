@@ -5,6 +5,7 @@ import unittest
 from unittest import mock
 
 import harness
+from gi.repository import Gdk, Gtk
 from harness import GuiTestCase, calls, known_bug, pump_until
 import gremlin
 
@@ -923,6 +924,72 @@ class BatchMode(GuiTestCase):
 		self.assertEqual(harness.messages[1], 'Batch stopped! Check output.')
 		self.assertEqual(window.write_success_count, 0)
 		self.assertEqual(self.buttons(window), ('_Write batch (F3)', False, True))
+
+
+class Terminals(GuiTestCase):
+	CONTROL = Gdk.ModifierType.CONTROL_MASK
+	SHIFT = Gdk.ModifierType.SHIFT_MASK
+
+	def setUp(self):
+		super().setUp()
+		self.clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+		self.clipboard.set_text('old', -1)
+
+	def write_flash(self):
+		"start to write a chip, returns the terminal"
+		window = self.chip_window()
+		window.builder.get_object('flash_buffer').set_text(':00000001FF')
+		harness.set_delay(1)
+		window.write_flash_clicked(None)
+		self.assertTrue(pump_until(calls))
+		window.terminal.feed(b'avrdude: 6 bytes written')
+		harness.pump(100)
+		return window.terminal
+
+	def test_copy_with_the_keyboard(self):
+		for terminal in (self.gui.terminal, self.chip_window().terminal):
+			for modifiers in (self.CONTROL, self.CONTROL | self.SHIFT):
+				with self.subTest(modifiers = modifiers):
+					self.clipboard.set_text('old', -1)
+					terminal.feed(b'Error: 28\xc2\xb0C')
+					harness.pump(100)
+					terminal.select_all()
+					harness.press(terminal, 'c', modifiers)
+					self.assertIn('Error: 28°C', self.clipboard.wait_for_text())
+
+	def test_copy_with_the_menu(self):
+		terminal = self.gui.terminal
+		terminal.feed(b'some output')
+		harness.pump(100)
+		copy, select_all = terminal.menu.get_children()
+		harness.right_click(terminal)
+		self.assertTrue(terminal.menu.get_visible())
+		self.assertFalse(copy.get_sensitive())
+		select_all.activate()
+		terminal.menu.popdown()
+		harness.right_click(terminal)
+		self.assertTrue(copy.get_sensitive())
+		copy.activate()
+		terminal.menu.popdown()
+		self.assertIn('some output', self.clipboard.wait_for_text())
+
+	def test_copying_does_not_interrupt_a_chip_that_is_written(self):
+		terminal = self.write_flash()
+		harness.press(terminal, 'c', self.CONTROL | self.SHIFT)		# nothing is selected
+		self.assertEqual(self.clipboard.wait_for_text(), 'old')
+		terminal.select_all()
+		harness.press(terminal, 'c', self.CONTROL)
+		self.assertIn('6 bytes written', self.clipboard.wait_for_text())
+		self.assertTrue(pump_until(lambda: not self.gui.running_windows))
+		self.assertEqual(calls()[-1], 'finished')
+		self.assertEqual(harness.messages, ['Success'])
+
+	def test_control_c_without_a_selection_still_interrupts(self):
+		terminal = self.write_flash()
+		harness.press(terminal, 'c', self.CONTROL)
+		self.assertTrue(pump_until(lambda: not self.gui.running_windows))
+		self.assertEqual(calls('finished'), [])
+		self.assertEqual(harness.messages, ['Write failed! Check output.'])
 
 
 class ChipFuses(GuiTestCase):

@@ -211,6 +211,31 @@ def click(widget):
 		pump(20)
 
 
+def right_click(widget):
+	"press the right button, menus open before it is released"
+	event = Gdk.Event.new(Gdk.EventType.BUTTON_PRESS)
+	event.window = widget.get_window()
+	event.set_device(Gdk.Display.get_default().get_default_seat().get_pointer())
+	event.x = event.y = 5
+	event.button.button = 3
+	widget.event(event)
+	pump(50)
+
+
+def press(widget, key, modifiers = 0):
+	"press a key while widget has the focus"
+	widget.grab_focus()
+	display = Gdk.Display.get_default()
+	keyval = Gdk.keyval_from_name(key)
+	event = Gdk.Event.new(Gdk.EventType.KEY_PRESS)
+	event.window = widget.get_toplevel().get_window()
+	event.set_device(display.get_default_seat().get_keyboard())
+	event.keyval = keyval
+	event.hardware_keycode = Gdk.Keymap.get_for_display(display).get_entries_for_keyval(keyval)[1][0].keycode
+	event.state = modifiers
+	Gtk.main_do_event(event)
+
+
 def answer_dialog(label):
 	"click the button with this label in the next message dialog"
 	def click():
