@@ -20,9 +20,16 @@ from gi.repository import Gtk, GObject, GLib
 from multiprocessing import Queue, Process
 from queue import Empty
 from subprocess import Popen, PIPE, STDOUT
+import codecs, io
 import serial
 
 UI_FILE = "src/serial_window.ui"
+
+def create_decoder ():
+	"""Converts the received bytes to text. When a character or line end is split
+	between two reads, the first part is kept until the rest comes."""
+	utf8_decoder = codecs.getincrementaldecoder('utf-8')(errors = 'replace')
+	return io.IncrementalNewlineDecoder(utf8_decoder, translate = True)
 
 class SerialWindowGUI:
 	def __init__(self, parent):
@@ -65,6 +72,7 @@ class SerialWindowGUI:
 	def show_serial_monitor (self):
 		baud_rate = self.builder.get_object('comboboxtext3').get_active_id()
 		self.ser = serial.Serial(self.com_port, baud_rate)
+		self.decoder = create_decoder()
 		if self.ser.inWaiting () > 0:
 			self.ser.flushInput ()
 		self.timeout_id = GLib.timeout_add(10, self.retrieve_serial)
@@ -84,11 +92,10 @@ class SerialWindowGUI:
 
 	def retrieve_serial (self):
 		while self.ser.inWaiting () > 0:
-			bytes = self.ser.read(self.ser.inWaiting())
-			text = bytes.decode(encoding="utf-8", errors="strict")
+			text = self.decoder.decode(self.ser.read(self.ser.inWaiting()))
+			text = text.replace('\0', '\ufffd') # GTK stops at a zero
 			end_iter = self.serial_buffer.get_end_iter()
-			length = len(text)
-			self.serial_buffer.insert (end_iter, text, length)
+			self.serial_buffer.insert (end_iter, text, -1)
 		GLib.idle_add (self.scroll_to_bottom)
 		return True
 

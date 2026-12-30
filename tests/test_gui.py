@@ -6,7 +6,7 @@ from unittest import mock
 
 import harness
 from gi.repository import Gdk, Gtk
-from harness import GuiTestCase, calls, known_bug, pump_until
+from harness import GuiTestCase, calls, pump_until
 import gremlin
 
 
@@ -227,16 +227,40 @@ class MainWindow(GuiTestCase):
 		self.gui.load_code_from_file()
 		self.assertEqual([tuple(row) for row in self.get('function_store')], [('setup', 5)])
 
-	@known_bug('B11')
-	def test_serial_monitor_survives_a_split_character(self):
+	def serial_monitor(self):
 		self.gui.com_port = harness.FAKE_PORT
 		self.gui.serial_monitor_button_clicked(None)
 		monitor = self.gui.serial_instance
 		self.addCleanup(monitor.window.destroy)
-		monitor.ser.chunks = [b'20\xc2', b'\xb0C']
-		text = lambda: monitor.serial_buffer.get_text(*monitor.serial_buffer.get_bounds(), True)
-		pump_until(lambda: text() == '20°C', 500)
-		self.assertEqual(text(), '20°C')
+		return monitor
+
+	def assert_received(self, monitor, chunks, expected):
+		"check the text in the serial monitor after these reads"
+		monitor.ser.chunks = list(chunks)
+		self.assertTrue(pump_until(lambda: not monitor.ser.chunks))
+		harness.pump(50)
+		text = monitor.serial_buffer.get_text(*monitor.serial_buffer.get_bounds(), True)
+		self.assertEqual(text, expected)
+
+	def test_serial_monitor_shows_all_characters(self):
+		for chunks, expected in (((b'20\xc2', b'\xb0C'), '20°C'),
+								(('28°C, 30µs'.encode(),), '28°C, 30µs'),
+								((b'one\r', b'\ntwo\r\n', b'three'), 'one\ntwo\nthree')):
+			with self.subTest(chunks = chunks):
+				monitor = self.serial_monitor()
+				self.assert_received(monitor, chunks, expected)
+				self.assertEqual(monitor.serial_buffer.get_line_count(), expected.count('\n') + 1)
+				monitor.destroy()
+		self.assertEqual(harness.callback_errors, [])
+
+	def test_serial_monitor_survives_a_wrong_baud_rate(self):
+		monitor = self.serial_monitor()
+		self.assert_received(monitor, [b'\xff\x00\x80 a', b'b\xfe', b'c\xe2\x82'], '\ufffd\ufffd\ufffd ab\ufffdc')
+		# half a character from before does not end up in the new text
+		monitor.serial_buffer.set_text('')
+		monitor.builder.get_object('comboboxtext3').set_active_id('9600')
+		self.assert_received(monitor, [b'\xac correct'], '\ufffd correct')
+		self.assertEqual(harness.callback_errors, [])
 
 
 class Menus(GuiTestCase):
