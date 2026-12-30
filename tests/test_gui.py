@@ -318,6 +318,23 @@ class MainWindow(GuiTestCase):
 		self.assertEqual(read(example), 'original')
 		self.assertEqual(harness.messages, [])
 
+	def test_replace_with_special_characters(self):
+		code = self.gui.source_buffer
+		self.get('imagemenuitem12').activate()
+		self.get('searchentry1').set_text('temp')
+		self.gui.search_settings.set_search_text('temp')	# the entry waits a moment
+		for replacement in ('°', '20 °C, 30 µs', ''):
+			for button, expected in (('button15', 'a %s b temp'), ('button16', 'a %s b %s')):
+				with self.subTest(replacement = replacement, button = button):
+					code.set_text('a temp b temp')
+					code.place_cursor(code.get_start_iter())
+					self.gui.search_mark = code.get_insert()
+					self.gui.search_forward()
+					self.get('searchentry2').set_text(replacement)
+					self.get(button).clicked()
+					self.assertEqual(code.get_property('text'), expected.replace('%s', replacement))
+		self.assertEqual(harness.callback_errors, [])
+
 	def serial_monitor(self):
 		self.gui.com_port = harness.FAKE_PORT
 		self.gui.serial_monitor_button_clicked(None)

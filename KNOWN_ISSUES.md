@@ -24,13 +24,12 @@ there is a test marked `@known_bug('ID')`.
 
 | ID | Problem | Where |
 | --- | --- | --- |
-| B26 | Replace cuts off text with non-ASCII characters. | `gremlin.py:196` |
-| B27 | Replace all needs a selection. | `gremlin.py:206` |
-| B28 | Enter after an unindented `return` inserts `retur`. | `gremlin.py:715` |
-| B29 | Enter after a line that merely starts with `pass` or `break` (`passed = true`) unindents the next line. | `gremlin.py:715` |
-| B30 | Go to line fails on anything but a number, and `0` goes to the last line. | `gremlin.py:215` |
-| B31 | Search jumps to the next match with every letter typed. | `gremlin.py:119` |
-| B32 | The code for Backspace never runs (`Backspace` should be `BackSpace`), and it calls a method that does not exist. | `gremlin.py:697` |
+| B27 | Replace all needs a selection. | `gremlin.py:205` |
+| B28 | Enter after an unindented `return` inserts `retur`. | `gremlin.py:713` |
+| B29 | Enter after a line that merely starts with `pass` or `break` (`passed = true`) unindents the next line. | `gremlin.py:713` |
+| B30 | Go to line fails on anything but a number, and `0` goes to the last line. | `gremlin.py:213` |
+| B31 | Search skips a match that starts at the cursor. It jumps to the next match with every letter typed, and Replace leaves matches that directly follow another one for last. | `gremlin.py:177` |
+| B32 | The code for Backspace never runs (`Backspace` should be `BackSpace`), and it calls a method that does not exist. | `gremlin.py:695` |
 
 ## Missing features
 
