@@ -18,7 +18,7 @@ gi.require_version('Gtk', '3.0')
 gi.require_version('GtkSource', '3.0')
 gi.require_version('Vte', '2.91')
 from gi.repository import Gtk, Gio, Gdk, GtkSource, GObject, GLib, Vte
-import os, sys, subprocess, glob, shutil, tempfile, threading
+import os, re, sys, subprocess, glob, shutil, tempfile, threading
 from multiprocessing import Queue, Process
 from queue import Empty
 from subprocess import Popen, PIPE, STDOUT
@@ -701,21 +701,16 @@ class GUI:
 			self.indent = '\t'
 		if key_name == 'Return':
 			line = self._get_current_line(self.source_buffer)
+			old_indent = line[:len(line) - len(line.lstrip())]
 			if line.endswith(':'):
-				old_indent = line[:len(line) - len(line.lstrip())]
 				self.source_buffer.insert_at_cursor('\n' + old_indent + self.indent)
 				return True
-			else:
-				stripped_line = line.strip()
-				n = len(line) - len(line.lstrip())
-				if (stripped_line.startswith('return')
-				or stripped_line.startswith('break')
-				or stripped_line.startswith('continue')
-				or stripped_line.startswith('pass')):
-					n -= len(self.indent)
-					self.source_buffer.insert_at_cursor('\n' + line[:n])
-					self._scroll_to_cursor(self.source_buffer, view)
-					return True
+			elif re.match(r'(return|break|continue|pass)\b', line.lstrip()):
+				# the end of a block, unless it is not indented or with something else
+				new_indent = old_indent.removesuffix(self.indent)
+				self.source_buffer.insert_at_cursor('\n' + new_indent)
+				self._scroll_to_cursor(self.source_buffer, view)
+				return True
 		if key_name == 'BackSpace':
 			line = self._get_current_line(self.source_buffer)
 			if line.strip() == '' and line != '':

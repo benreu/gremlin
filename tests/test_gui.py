@@ -350,6 +350,31 @@ class MainWindow(GuiTestCase):
 					code.undo()		# all of them at once
 					self.assertEqual(code.get_property('text'), 'temp + temp')
 
+	def test_enter_indents_the_next_line(self):
+		code = self.gui.source_buffer
+		cases = (
+				('\tif x:', '\t\t'),
+				('\tx = 1', '\t'),
+				# the end of a block
+				('\t\treturn x', '\t'),
+				('\tbreak;', ''),
+				('\tcontinue', ''),
+				# there is no block
+				('return', ''),
+				('    return x;', '    '),
+				# these only start with the same letters
+				('passed = true', ''),
+				('\tpassed = true', '\t'),
+				('\tbreak_time = 5', '\t'),
+				('\treturns(x)', '\t'))
+		for line, indent in cases:
+			with self.subTest(line = line):
+				code.set_text(line)
+				code.place_cursor(code.get_end_iter())
+				harness.press(self.gui.source_view, 'Return')
+				self.assertEqual(code.get_property('text'), line + '\n' + indent)
+		self.assertEqual(harness.callback_errors, [])
+
 	def serial_monitor(self):
 		self.gui.com_port = harness.FAKE_PORT
 		self.gui.serial_monitor_button_clicked(None)
