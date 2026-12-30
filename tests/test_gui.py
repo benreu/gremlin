@@ -71,6 +71,9 @@ class MainWindow(GuiTestCase):
 		pump_until(lambda: not self.gui.running_windows)
 		self.assertTrue(self.get('arduino_combo').get_sensitive())
 
+	def test_code_has_the_focus_at_the_start(self):
+		self.assertIs(self.gui.window.get_focus(), self.gui.source_view)
+
 	def test_program_that_cannot_start_is_reported(self):
 		self.select_board()
 		self.gui.exe = '/nonexistent/arduino-cli'
@@ -945,6 +948,27 @@ class Terminals(GuiTestCase):
 		window.terminal.feed(b'avrdude: 6 bytes written')
 		harness.pump(100)
 		return window.terminal
+
+	def test_terminal_covers_the_width_of_the_main_window(self):
+		harness.pump(100)
+		terminal = self.gui.terminal
+		self.assertGreater(terminal.get_allocated_width(), self.gui.window.get_allocated_width() - 30)
+		self.assertGreaterEqual(terminal.get_column_count(), 80)
+		self.assertGreater(terminal.get_row_count(), 4)
+
+	def test_everything_beside_the_code_stays_visible(self):
+		window = self.gui.window
+		for height in (700, 1):		# the default, and as small as possible
+			window.resize(700, height)
+			harness.pump(200)
+			bottom = self.gui.terminal.translate_coordinates(window, 0, 0)[1]
+			self.assertGreater(self.gui.terminal.get_row_count(), 4)
+			for widget in self.get('box4').get_children():
+				with self.subTest(height = window.get_size()[1], widget = Gtk.Buildable.get_name(widget)):
+					top = widget.translate_coordinates(window, 0, 0)[1]
+					self.assertGreaterEqual(top, 0)
+					self.assertLessEqual(top + widget.get_allocated_height(), bottom)
+		self.assertLess(window.get_size()[1], 600)
 
 	def test_copy_with_the_keyboard(self):
 		for terminal in (self.gui.terminal, self.chip_window().terminal):

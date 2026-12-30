@@ -96,10 +96,12 @@ class GUI:
 		self.statusbar = self.builder.get_object('statusbar1')
 		self.search_grid = self.builder.get_object('grid1')
 		
+		self.make_shrinkable(self.builder.get_object('recentchooser1'))
 		self.terminal = terminal.Terminal()
 		self.terminal.connect('child-exited', self.run_finished)
 		self.builder.get_object('scrolledwindow2').add(self.terminal)
 		self.window.show_all()
+		self.source_view.grab_focus()
 		self.load_preferences()
 		self.populate_ports()
 		
@@ -111,6 +113,13 @@ class GUI:
 		self.builder.get_object('radiomenuitem2').set_active(True)
 
 		self.check_work_dir()
+
+	def make_shrinkable (self, widget):
+		"the list of recent files is 264 pixels high or more, the terminal needs that"
+		if isinstance(widget, Gtk.ScrolledWindow):
+			widget.set_min_content_height(60)
+		elif isinstance(widget, Gtk.Container):
+			widget.forall(self.make_shrinkable)
 
 	def find_entry_activated (self, entry):
 		self.search_forward()
