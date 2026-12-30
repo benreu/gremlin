@@ -604,6 +604,10 @@ class GUI:
 			return
 		if not self.write_flash_to_temp_file ():
 			return
+		# avrdude erases the chip before it writes the flash
+		if not self.ask("Write the flash of %s?\nThis also erases the EEPROM, unless the "
+						"EESAVE fuse is programmed." % self.chip_id, "Write flash"):
+			return
 		cmd = '%s -U flash:w:%s/flash.hex:a' % (self.main_cmd, self.work_dir)
 		self.run(cmd, self.write_finished)
 

@@ -742,6 +742,23 @@ class ChipWindow(GuiTestCase):
 		self.wait_for_exit(window.terminal, window.write_chip_project_clicked, None)
 		self.assertEqual(len(harness.questions), 2)
 
+	def test_writing_the_flash_warns_about_the_eeprom(self):
+		window = self.chip_window()
+		harness.answers.append(False)
+		window.write_flash_clicked(None)
+		self.assertEqual(harness.questions, ['Write the flash of ATmega328P?\nThis also '
+			'erases the EEPROM, unless the EESAVE fuse is programmed.'])
+		pump_until(calls, 300)
+		self.assertEqual(calls(), [])
+		self.wait_for_exit(window.terminal, window.write_flash_clicked, None)
+		self.assertEqual(calls(), ['avrdude -p ATmega328P -cstk500v2 -Pusb '
+									'-U flash:w:%s/flash.hex:a' % self.gui.work_dir])
+		self.assertEqual(len(harness.questions), 2)
+		# these do not erase anything else
+		for operation in (window.write_eeprom_clicked, window.verify_flash_clicked):
+			self.wait_for_exit(window.terminal, operation, None)
+		self.assertEqual(len(harness.questions), 2)
+
 	def test_erase_asks_first(self):
 		window = self.chip_window()
 		harness.answers.append(False)
