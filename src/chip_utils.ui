@@ -2,6 +2,23 @@
 <!-- Generated with glade 3.38.2 -->
 <interface>
   <requires lib="gtk+" version="3.20"/>
+  <object class="GtkListStore" id="chip_store">
+    <columns>
+      <!-- column-name name -->
+      <column type="gchararray"/>
+    </columns>
+  </object>
+  <object class="GtkEntryCompletion" id="chip_completion">
+    <property name="model">chip_store</property>
+    <property name="text-column">0</property>
+    <signal name="match-selected" handler="chip_match_selected" swapped="no"/>
+    <child>
+      <object class="GtkCellRendererText"/>
+      <attributes>
+        <attribute name="text">0</attribute>
+      </attributes>
+    </child>
+  </object>
   <object class="GtkListStore" id="clock_store">
     <columns>
       <!-- column-name binary -->
@@ -57,11 +74,25 @@
                   </packing>
                 </child>
                 <child>
-                  <object class="GtkComboBoxText" id="chip_combo">
+                  <object class="GtkComboBox" id="chip_combo">
                     <property name="width-request">150</property>
                     <property name="visible">True</property>
                     <property name="can-focus">False</property>
+                    <property name="model">chip_store</property>
+                    <property name="has-entry">True</property>
+                    <property name="entry-text-column">0</property>
+                    <property name="id-column">0</property>
                     <signal name="changed" handler="chip_combo_changed" swapped="no"/>
+                    <child internal-child="entry">
+                      <object class="GtkEntry" id="chip_entry">
+                        <property name="visible">True</property>
+                        <property name="can-focus">True</property>
+                        <property name="width-chars">14</property>
+                        <property name="completion">chip_completion</property>
+                        <signal name="activate" handler="chip_entry_activated" swapped="no"/>
+                        <signal name="notify::is-focus" handler="chip_entry_focus_changed" swapped="no"/>
+                      </object>
+                    </child>
                   </object>
                   <packing>
                     <property name="expand">False</property>
@@ -547,7 +578,7 @@
                                   </packing>
                                 </child>
                                 <child>
-                                  <object class="GtkButton">
+                                  <object class="GtkButton" id="write_fuses_button">
                                     <property name="label" translatable="yes">Write</property>
                                     <property name="visible">True</property>
                                     <property name="can-focus">True</property>

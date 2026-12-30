@@ -412,6 +412,123 @@ class ChipWindow(GuiTestCase):
 			window.builder.get_object(name).set_text(':00000001FF')
 		return window
 
+	def type_chip(self, window, text, key = None):
+		"type in the chip box, and then press Enter or Tab"
+		entry = window.builder.get_object('chip_entry')
+		entry.grab_focus()
+		entry.set_text(text)
+		if key == 'Enter':
+			entry.activate()
+		elif key == 'Tab':
+			window.builder.get_object('lfuse_entry').grab_focus()
+
+	def assert_chip_box(self, window, *expected):
+		"check the text in the box, whether it is red, and the selected chip"
+		entry = window.builder.get_object('chip_entry')
+		def state():
+			color = entry.get_style_context().get_color(gremlin.Gtk.StateFlags.NORMAL)
+			return entry.get_text(), color.to_string() == 'rgb(255,0,0)', window.chip_id
+		pump_until(lambda: state() == expected, 1500)	# the color fades in
+		harness.pump(50)
+		self.assertEqual(state(), expected)
+
+	def test_typing_does_not_select_a_chip(self):
+		window = self.chip_window()
+		window.builder.get_object('lf0').set_active(False)
+		fuses = window.get_fuses_cmd()
+		for text in ('ATmega3', 'ATmega32', 'ATmega8', 'ATmega88', ''):
+			self.type_chip(window, text)
+			self.assert_chip_box(window, text, False, 'ATmega328P')
+			self.assertEqual(window.get_fuses_cmd(), fuses)
+		self.assertEqual(harness.messages, [])
+
+	def test_chip_suggestions(self):
+		window = self.chip_window(None)
+		completion = window.builder.get_object('chip_completion')
+		# text-column in the .ui file does not add one, the rows would be blank
+		self.assertEqual(len(completion.get_cells()), 1)
+		for text, expected in (('328', ['ATmega328P']), ('tiny8', ['ATtiny85']), ('xyz', []),
+								('atmega8', ['ATmega8', 'ATmega88', 'ATmega8515', 'ATmega8535'])):
+			self.assertEqual([row[0] for row in completion.get_model()
+							if window.chip_matches(completion, text, row.iter)], expected)
+		model = completion.get_model()
+		row, = [row.iter for row in model if row[0] == 'ATmega88']
+		self.type_chip(window, '88')
+		self.assertTrue(completion.emit('match-selected', model, row))
+		self.assert_chip_box(window, 'ATmega88', False, 'ATmega88')
+		self.assertEqual(window.fuse_bytes, ['efuse', 'hfuse', 'lfuse'])
+
+	def test_enter_or_leaving_the_box_selects_the_typed_chip(self):
+		for key in ('Enter', 'Tab'):
+			for text, expected in (('atmega88', ('ATmega88', False, 'ATmega88')),
+									(' 644', ('ATmega644P', False, 'ATmega644P')),
+									('85', ('85', True, 'ATmega328P')),
+									('xyz', ('xyz', True, 'ATmega328P')),
+									('', ('ATmega328P', False, 'ATmega328P'))):
+				with self.subTest(key = key, text = text):
+					window = self.chip_window()
+					self.type_chip(window, text, key)
+					self.assert_chip_box(window, *expected)
+		self.type_chip(window, 'xyz', 'Enter')
+		self.type_chip(window, 'xy')
+		self.assert_chip_box(window, 'xy', False, 'ATmega328P')
+		self.assertEqual(harness.messages + harness.callback_errors, [])
+
+	def test_typing_the_same_chip_again_keeps_the_fuses(self):
+		window = self.chip_window()
+		window.set_fuse_byte('lf', 8, 0x42)
+		fuses = window.get_fuses_cmd()
+		self.type_chip(window, 'atmega328p', 'Enter')
+		self.assert_chip_box(window, 'ATmega328P', False, 'ATmega328P')
+		self.assertEqual(window.get_fuses_cmd(), fuses)
+
+	def test_nothing_runs_while_the_box_shows_another_chip(self):
+		window = self.chip_window()
+		window.file_name = os.path.join(harness.SANDBOX, 'other_chip.gcp')
+		self.type_chip(window, 'ATmega88')
+		operations = (window.write_chip_project_clicked, window.read_chip_project_clicked,
+				window.write_flash_clicked, window.read_flash_clicked, window.verify_flash_clicked,
+				window.write_eeprom_clicked, window.read_eeprom_clicked, window.verify_eeprom_clicked,
+				window.write_fuses_clicked, window.read_fuses_clicked, window.verify_fuses_clicked,
+				window.erase_chip_clicked, window.info_clicked,
+				window.save_to_file_clicked, window.save_as_file_clicked)
+		for operation in operations:
+			with self.subTest(operation = operation.__name__):
+				harness.messages.clear()
+				operation(None)
+				self.assertEqual(len(harness.messages), 1)
+				self.assertIn("'ATmega88' is not the selected chip", harness.messages[0])
+		pump_until(calls, 300)
+		self.assertEqual(calls() + harness.questions, [])
+		self.assertFalse(os.path.exists(window.file_name))
+
+	def test_clicking_a_button_does_not_use_a_chip_that_was_only_typed(self):
+		window = self.chip_window()
+		button = window.builder.get_object('write_fuses_button')
+		self.type_chip(window, 'ATmega88')
+		harness.click(button)
+		self.assertTrue(button.is_focus())
+		self.assertEqual(len(harness.messages), 1)
+		self.assert_chip_box(window, 'ATmega88', False, 'ATmega328P')
+		pump_until(calls, 300)
+		self.assertEqual(calls(), [])
+		# other widgets do not write anything
+		self.type_chip(window, 'ATmega88')
+		harness.click(window.builder.get_object('batch_mode_button'))
+		self.assert_chip_box(window, 'ATmega88', False, 'ATmega88')
+		window.builder.get_object('batch_mode_button').set_active(False)
+		self.wait_for_exit(window.terminal, harness.click, button)
+		self.assertIn('-p ATmega88 ', calls()[0])
+
+	def test_closing_the_window_while_typing_a_chip(self):
+		window = self.chip_window()
+		self.type_chip(window, 'ATmega8')
+		window.window.close()
+		harness.pump(100)
+		self.assertFalse(window.window.get_visible())
+		self.assertEqual(window.chip_id, 'ATmega328P')
+		self.assertEqual(harness.messages + harness.callback_errors, [])
+
 	def test_empty_eeprom_box_is_skipped_when_writing_the_whole_chip(self):
 		window = self.chip_window()
 		window.builder.get_object('eeprom_buffer').set_text('\n')
@@ -678,6 +795,13 @@ class BatchMode(GuiTestCase):
 		pump_until(lambda: len(calls()) > count, 1500)
 		self.assertEqual(len(calls()), count)
 		self.assertEqual(harness.messages + harness.callback_errors, [])
+
+	def test_batch_can_be_stopped_while_typing_a_chip(self):
+		window = self.batch_window()
+		self.start(window)
+		window.builder.get_object('chip_entry').set_text('ATmega8')
+		self.stop(window)
+		self.assertEqual((harness.messages, window.write_success_count), ([], 1))
 
 	def test_other_chip_window_does_not_change_the_batch(self):
 		window = self.batch_window()

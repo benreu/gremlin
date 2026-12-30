@@ -50,6 +50,7 @@ class GUI:
 		self.builder = Gtk.Builder()
 		self.builder.add_from_file(UI_FILE)
 		self.builder.connect_signals(self)
+		self.builder.get_object('chip_completion').set_match_func(self.chip_matches)
 
 		self.terminal = Vte.Terminal()
 		self.terminal.set_scroll_on_output(True)
@@ -77,19 +78,80 @@ class GUI:
 
 
 	def load_chips (self):
-		combo = self.builder.get_object('chip_combo')
+		chip_store = self.builder.get_object('chip_store')
 		try:
 			tree = xml.parse("AVR_fuses.xml")
 			rootElement = tree.getroot()
 			chips = rootElement.find('AVR_Fuses')
 			for chip in chips.findall("AVR"):
-				name = chip.get('caption')
-				combo.append(name, name)
+				chip_store.append([chip.get('caption')])
 		except Exception as e:
 			self.show_message ('Error in xml fuse parsing: %s' % e)
 
+	def chip_matches (self, completion, text, row):
+		"whether to suggest this row, GTK passes the text in lower case"
+		return text in self.builder.get_object('chip_store')[row][0].lower()
+
+	def chip_match_selected (self, completion, model, row):
+		self.builder.get_object('chip_combo').set_active_id(model[row][0])
+		return True
+
+	def chip_entry_activated (self, entry):
+		self.select_typed_chip()
+
+	def chip_entry_focus_changed (self, entry, is_focus):
+		"this is not called when the user switches to another window"
+		if entry.is_focus():
+			return
+		event = Gtk.get_current_event()
+		clicked = event != None and event.type != Gdk.EventType.KEY_PRESS
+		# later, because selecting a chip can open a dialog, but before redrawing
+		# and before the mouse button is released
+		GLib.idle_add(self.chip_entry_left, clicked, priority = GLib.PRIORITY_DEFAULT)
+
+	def chip_entry_left (self, clicked):
+		if not self.window.get_visible(): # it also loses the focus when closing
+			return False
+		# The click on a button is not finished yet. With another chip it would
+		# write or save fuses that were not on the screen when it was clicked.
+		# check_typed_chip() stops it instead.
+		if not clicked or type(self.window.get_focus()) != Gtk.Button:
+			self.select_typed_chip()
+		return False
+
+	def select_typed_chip (self):
+		"""Select the chip that was typed. Part of the name is enough if no
+		other chip has it, otherwise the text turns red."""
+		entry = self.builder.get_object('chip_entry')
+		text = entry.get_text().strip().lower()
+		names = [row[0] for row in self.builder.get_object('chip_store')]
+		if text == '':
+			matches = [self.chip_id] if self.chip_id else []
+		else:
+			matches = [name for name in names if name.lower() == text] or\
+						[name for name in names if text in name.lower()]
+		if len(matches) == 1:
+			self.builder.get_object('chip_combo').set_active_id(matches[0])
+		elif text != '':
+			entry.override_color(Gtk.StateFlags.NORMAL, Gdk.RGBA(1,0,0,1))
+
+	def check_typed_chip (self):
+		"""Returns False if the box shows something else than the selected chip.
+		Do not select it here, the user has to see the fuses of a chip first."""
+		text = self.builder.get_object('chip_entry').get_text().strip()
+		if text == (self.chip_id or ''):
+			return True
+		self.show_message("'%s' is not the selected chip. Press Enter in the box, "
+							"or pick a chip from the list" % text)
+		return False
+
 	def chip_combo_changed (self, combo):
-		self.chip_id = combo.get_active_text()
+		"also called for every letter typed, then there is no active row"
+		self.builder.get_object('chip_entry').override_color(Gtk.StateFlags.NORMAL, None)
+		chip_id = combo.get_active_id()
+		if chip_id in (None, self.chip_id): # keep the fuses
+			return
+		self.chip_id = chip_id
 		self.reset_fusebits()
 		self.populate_fusebit_labels()
 		self.populate_clock_selections()
@@ -345,6 +407,8 @@ class GUI:
 		self.save_as_file ()
 		
 	def save_as_file (self):
+		if not self.check_typed_chip():
+			return
 		dialog = self.builder.get_object('file_save_dialog')
 		dialog.set_current_folder (self.main.folder_path)
 		if self.file_name:
@@ -418,7 +482,7 @@ class GUI:
 		return buf.get_text(start_iter, end_iter, True)
 
 	def save_to_file (self):
-		if not self.apply_fuse_entries():
+		if not self.check_typed_chip() or not self.apply_fuse_entries():
 			return
 		low_fuse = self.builder.get_object('lfuse_entry').get_text()
 		high_fuse = self.builder.get_object('hfuse_entry').get_text()
@@ -726,6 +790,8 @@ class GUI:
 	def prepare (self):
 		"""Call this first in every operation. It returns False when no
 		operation can start, otherwise the terminal and work_dir are ready."""
+		if not self.check_typed_chip():
+			return False
 		if self.chip_id == None:
 			self.show_message("Select a chip first")
 			return False

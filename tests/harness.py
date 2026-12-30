@@ -69,7 +69,7 @@ import gi
 gi.require_version('Gtk', '3.0')
 gi.require_version('GtkSource', '3.0')
 gi.require_version('Vte', '2.91')
-from gi.repository import Gtk, GLib, GObject
+from gi.repository import Gtk, Gdk, GLib, GObject
 import serial
 
 opened_ports = []		# every port the app tried to open
@@ -194,6 +194,21 @@ def set_delay(seconds):
 	"make the fake tools slow, they log `finished` when they were not stopped"
 	with open(DELAY, 'w') as f:
 		f.write(str(seconds))
+
+
+def click(widget):
+	"a real mouse click, which moves the focus before the button is released"
+	seat = Gdk.Display.get_default().get_default_seat()
+	for type_ in (Gdk.EventType.ENTER_NOTIFY, Gdk.EventType.BUTTON_PRESS, Gdk.EventType.BUTTON_RELEASE):
+		event = Gdk.Event.new(type_)
+		event.window = widget.get_event_window()
+		event.set_device(seat.get_pointer())
+		event.set_source_device(seat.get_pointer())
+		event.x = event.y = 5
+		if type_ != Gdk.EventType.ENTER_NOTIFY:
+			event.button.button = 1
+		Gtk.main_do_event(event)
+		pump(20)
 
 
 def answer_dialog(label):

@@ -106,6 +106,9 @@ There is no build step, linter or CI. Packages are listed in `README`.
 - **Only one program may run in a terminal at a time.** In the main window check
   `is_busy()`, in the chip window `prepare()`. Start programs with `run()`, never
   with `spawn_async()` directly. Overlapping programs once made Gremlin upload in an endless loop.
+- **Typing in the chip box emits `changed`** for every letter, and `ATmega8` is on
+  the way to `ATmega88`. Only an active row in `chip_combo` is a selection.
+  `check_typed_chip()` stops operations while the box shows anything else.
 - **VTE and GTK take byte lengths**, not `len(str)`. Pass `-1` for text and
   `bytes` to `feed_child()`.
 - **Exceptions in callbacks are only printed.** In a `GLib.timeout_add` callback
