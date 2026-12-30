@@ -203,12 +203,10 @@ class GUI:
 			self.search_forward()
 
 	def find_replace_all_button_clicked (self, button):
-		result = self.source_buffer.get_selection_bounds()
-		if len(result) == 2 :
-			start_iter, end_iter = result[0], result[1]
-			replace = self.builder.get_object('searchentry2').get_text()
-			self.source_buffer.move_mark(self.search_mark, end_iter)
-			self.search_context.replace_all(replace, -1)
+		replace = self.builder.get_object('searchentry2').get_text()
+		count = self.search_context.replace_all(replace, -1)
+		self.statusbar.pop(1)
+		self.statusbar.push(1, 'Replaced: %s' % count)
 
 	def line_number_entry_activated (self, entry, icon = None, event = None):
 		line = entry.get_text()

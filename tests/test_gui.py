@@ -335,6 +335,21 @@ class MainWindow(GuiTestCase):
 					self.assertEqual(code.get_property('text'), expected.replace('%s', replacement))
 		self.assertEqual(harness.callback_errors, [])
 
+	def test_replace_all_needs_no_selection(self):
+		code = self.gui.source_buffer
+		self.get('searchentry2').set_text('t')
+		for search, expected, count in (('temp', 't + t', 2), ('none', 'temp + temp', 0), ('', 'temp + temp', 0)):
+			with self.subTest(search = search):
+				code.set_text('temp + temp')
+				self.gui.search_settings.set_search_text(search)
+				self.assertFalse(code.get_has_selection())
+				self.get('button16').clicked()
+				self.assertEqual(code.get_property('text'), expected)
+				self.assertEqual(self.status(), 'Replaced: %s' % count)
+				if count > 0:
+					code.undo()		# all of them at once
+					self.assertEqual(code.get_property('text'), 'temp + temp')
+
 	def serial_monitor(self):
 		self.gui.com_port = harness.FAKE_PORT
 		self.gui.serial_monitor_button_clicked(None)
