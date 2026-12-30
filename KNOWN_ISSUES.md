@@ -1,8 +1,7 @@
 # Known issues
 
-From a review of the whole code base on 2026-12-29. The problems that could damage
-a chip, the broken menu items and the Gremlin syntax converter are fixed, see the
-git history.
+From a review of the whole code base on 2026-12-29. All problems found then are
+fixed, see the git history.
 
 The chip window was tried with an AVRISP mkII on three chips:
 
@@ -22,9 +21,7 @@ there is a test marked `@known_bug('ID')`.
 
 ## B: broken or unfinished
 
-| ID | Problem | Where |
-| --- | --- | --- |
-| B33 | Search and Replace ignore upper and lower case, so replacing `temp` also changes `TEMP`. | `gremlin.py:82` |
+None at the moment. The next ID is B34.
 
 ## Missing features
 

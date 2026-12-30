@@ -81,6 +81,7 @@ class GUI:
 		self.search_context = GtkSource.SearchContext.new(self.source_buffer, None)
 		self.search_settings = self.search_context.get_settings()
 		self.search_settings.set_wrap_around (True)
+		self.search_settings.set_case_sensitive (self.builder.get_object('match_case').get_active())
 
 		self.board_box = typed_combo.TypedCombo(self.builder.get_object('arduino_combo'))
 		self.window = self.builder.get_object('window')
@@ -119,6 +120,11 @@ class GUI:
 		search_text = search_entry.get_text()
 		self.search_settings.set_search_text(search_text)
 		# stay at the selected match as long as it fits
+		self.search_forward (self.get_selection()[0])
+
+	def match_case_toggled (self, button):
+		self.search_settings.set_case_sensitive (button.get_active())
+		# as if the text was typed now
 		self.search_forward (self.get_selection()[0])
 
 	def cut_activated (self, menuitem):

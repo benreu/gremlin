@@ -362,6 +362,30 @@ class MainWindow(GuiTestCase):
 		self.assertEqual(entry.get_text(), 'temp')
 		self.assertEqual(harness.callback_errors, [])
 
+	def test_match_case(self):
+		code = self.gui.source_buffer
+		match_case = self.get('match_case')
+		selected = lambda: tuple(i.get_offset() for i in code.get_selection_bounds())
+		self.gui.search_settings.set_search_text('temp')
+		self.get('searchentry2').set_text('x')
+		code.set_text('TEMP temp Temp temp')
+		code.place_cursor(code.get_start_iter())
+		self.assertTrue(match_case.get_active())
+		self.assertEqual((match_case.get_label(), match_case.get_tooltip_text()), (None, 'Match case'))
+		self.gui.search_forward()
+		self.assertEqual(selected(), (5, 9))
+		self.gui.search_forward()
+		self.assertEqual(selected(), (15, 19))
+		self.get('button16').clicked()
+		self.assertEqual((code.get_property('text'), self.status()), ('TEMP x Temp x', 'Replaced: 2'))
+		code.place_cursor(code.get_start_iter())
+		match_case.clicked()
+		self.assertEqual(selected(), (0, 4))
+		self.get('button16').clicked()
+		self.assertEqual((code.get_property('text'), self.status()), ('x x x x', 'Replaced: 2'))
+		match_case.clicked()
+		self.assertTrue(self.gui.search_settings.get_case_sensitive())
+
 	def test_replace_goes_through_the_matches_in_order(self):
 		code = self.gui.source_buffer
 		self.gui.search_settings.set_search_text('a')
