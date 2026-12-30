@@ -566,7 +566,7 @@
       <OscillatorOptions Type="ATtiny2313"/>
 
     </AVR>
-    <AVR name="m164" caption="ATmega164">
+    <AVR name="m164p" caption="ATmega164P">
       <Fuse name="UNUSED_E7" bit="7" fuseByte="efuse" default="1" desc="unused" mode="expert"/>
       <Fuse name="UNUSED_E6" bit="6" fuseByte="efuse" default="1" desc="unused" mode="expert"/>
       <Fuse name="UNUSED_E5" bit="5" fuseByte="efuse" default="1" desc="unused" mode="expert"/>
@@ -624,7 +624,7 @@
      </ClockSelection>
 
     </AVR>
-    <AVR name="m324" caption="ATmega324">
+    <AVR name="m324p" caption="ATmega324P">
       <Fuse name="UNUSED_E7" bit="7" fuseByte="efuse" default="1" desc="unused" mode="expert"/>
       <Fuse name="UNUSED_E6" bit="6" fuseByte="efuse" default="1" desc="unused" mode="expert"/>
       <Fuse name="UNUSED_E5" bit="5" fuseByte="efuse" default="1" desc="unused" mode="expert"/>

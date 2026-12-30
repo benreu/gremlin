@@ -94,6 +94,15 @@ class FuseData(unittest.TestCase):
 		root = xml.parse(os.path.join(REPO, 'AVR_fuses.xml')).getroot()
 		self.chips = root.find('AVR_Fuses').findall('AVR')
 
+	def test_avrdude_knows_every_chip(self):
+		"the name of the chip is passed to avrdude as it is"
+		try:
+			with open('/etc/avrdude.conf', errors = 'replace') as f:
+				names = re.findall(r'^\s*desc\s*=\s*"(.+?)"', f.read(), re.M)
+		except FileNotFoundError:
+			self.skipTest('no /etc/avrdude.conf')
+		self.assertEqual({chip.get('caption') for chip in self.chips} - set(names), set())
+
 	def test_each_fuse_byte_defines_every_bit_once(self):
 		for chip in self.chips:
 			bits = {}

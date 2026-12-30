@@ -1206,6 +1206,7 @@ class ChipFuses(GuiTestCase):
 					self.assertEqual(get('bod_detection_label').get_label().split(' (')[0], expected)
 			known = len(get('clock_store')) > 0
 			with self.subTest(chip = chip):
+				self.assertIn(' -p %s ' % chip, window.main_cmd)
 				self.assertEqual(get('clock_combo').get_sensitive(), known)
 				self.assertEqual(get('clock_combo').get_tooltip_text() is None, known)
 			without_clock += not known

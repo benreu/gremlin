@@ -24,7 +24,6 @@ there is a test marked `@known_bug('ID')`.
 
 | ID | Problem | Where |
 | --- | --- | --- |
-| B19 | `avrdude` 7.1 has no part named ATmega164 or ATmega324 (it has ATmega164P and so on). | `AVR_fuses.xml` |
 | B20 | `custom.css` has no effect, GTK 3.20 renamed the selectors (`entry`, `textview`). | `custom.css` |
 | B22 | Examples open in place. Compiling saves the file, so changes to an example overwrite the original. | `gremlin.py:818` |
 | B24 | When the Arduino is unplugged while the serial monitor is open, the monitor stops without a message and stays open. | `serial_window.py:112` |
