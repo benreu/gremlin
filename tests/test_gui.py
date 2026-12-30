@@ -375,6 +375,25 @@ class MainWindow(GuiTestCase):
 				self.assertEqual(code.get_property('text'), line + '\n' + indent)
 		self.assertEqual(harness.callback_errors, [])
 
+	def test_go_to_line(self):
+		code = self.gui.source_buffer
+		entry = self.get('entry2')
+		code.set_text('one\ntwo\nthree\nfour')
+		self.gui.statusbar.push(1, 'Compiled')
+		cursor_line = lambda: code.get_iter_at_mark(code.get_insert()).get_line() + 1
+		for text, expected in (('2', 2), (' 3 ', 3), ('0', 1), ('4', 4), ('-5', 1), ('99', 4), ('9' * 20, 4), ('1', 1)):
+			with self.subTest(text = text):
+				self.type_in(entry, text, 'Enter')
+				self.assertEqual(cursor_line(), expected)
+		self.type_in(entry, '3', 'Enter')
+		for text in ('abc', '2.5', '0x2'):
+			with self.subTest(text = text):
+				self.type_in(entry, text, 'Enter')
+				self.assertEqual((cursor_line(), self.status()), (3, 'Not a line number'))
+				self.type_in(entry, '', 'Enter')
+				self.assertEqual((cursor_line(), self.status()), (3, 'Compiled'))
+		self.assertEqual(harness.callback_errors, [])
+
 	def serial_monitor(self):
 		self.gui.com_port = harness.FAKE_PORT
 		self.gui.serial_monitor_button_clicked(None)

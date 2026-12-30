@@ -24,9 +24,8 @@ there is a test marked `@known_bug('ID')`.
 
 | ID | Problem | Where |
 | --- | --- | --- |
-| B30 | Go to line fails on anything but a number, and `0` goes to the last line. | `gremlin.py:211` |
 | B31 | Search skips a match that starts at the cursor. It jumps to the next match with every letter typed, and Replace leaves matches that directly follow another one for last. | `gremlin.py:177` |
-| B32 | The code for Backspace never runs (`Backspace` should be `BackSpace`), and it calls a method that does not exist. | `gremlin.py:693` |
+| B32 | The code for Backspace never runs (`Backspace` should be `BackSpace`), and it calls a method that does not exist. | `gremlin.py:701` |
 | B33 | Search and Replace ignore upper and lower case, so replacing `temp` also changes `TEMP`. | `gremlin.py:82` |
 
 ## Missing features

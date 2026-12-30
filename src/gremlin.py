@@ -209,12 +209,20 @@ class GUI:
 		self.statusbar.push(1, 'Replaced: %s' % count)
 
 	def line_number_entry_activated (self, entry, icon = None, event = None):
-		line = entry.get_text()
-		if line != '':
+		line = entry.get_text().strip()
+		self.statusbar.pop(2) # not 1, to show the previous message again
+		if line == '':
+			return
+		try:
 			line_number = int(line) - 1
-			text_iter = self.source_buffer.get_iter_at_line (line_number)
-			self.source_buffer.place_cursor(text_iter)
-			self.source_view.scroll_to_iter(text_iter, 0.1, True, 0.0, 0.5)
+		except ValueError:
+			self.statusbar.push(2, 'Not a line number')
+			return
+		last_line = self.source_buffer.get_line_count() - 1
+		line_number = max(0, min(line_number, last_line))
+		text_iter = self.source_buffer.get_iter_at_line (line_number)
+		self.source_buffer.place_cursor(text_iter)
+		self.source_view.scroll_to_iter(text_iter, 0.1, True, 0.0, 0.5)
 
 	def find_close_button_clicked (self, button):
 		self.search_grid.set_visible(False)
