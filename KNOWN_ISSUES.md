@@ -24,7 +24,6 @@ there is a test marked `@known_bug('ID')`.
 
 | ID | Problem | Where |
 | --- | --- | --- |
-| B18 | Only 6 of 33 chips load without an error dialog: ATmega48, 88, 168, 328P, 644P and ATtiny45. 20 have no clock settings and 25 have no brown-out widgets. | `chip_utils.py:136`, `:211` |
 | B19 | `avrdude` 7.1 has no part named ATmega164 or ATmega324 (it has ATmega164P and so on). | `AVR_fuses.xml` |
 | B20 | `custom.css` has no effect, GTK 3.20 renamed the selectors (`entry`, `textview`). | `custom.css` |
 | B22 | Examples open in place. Compiling saves the file, so changes to an example overwrite the original. | `gremlin.py:818` |
@@ -45,6 +44,8 @@ or `break` (`passed = true`) are unindented. The Backspace code never runs
 - Board options such as the old Nano bootloader (`arduino:avr:nano:cpu=atmega328old`)
 - Boards from other packages, only IDs starting with `arduino` are listed
 - More programmers, for example USBasp and Arduino as ISP
+- Clock settings for 20 of the 33 chips. Their clock box is greyed out, and the
+  CKSEL and SUT fuses have to be set by hand
 - A cancel button for compile and upload
 - Opening and saving `.hex` files in the chip window, not only `.gcp`
 - Installing libraries and boards

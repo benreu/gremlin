@@ -1,4 +1,5 @@
 """The real windows on top of fake tools. Needs a display: use xvfb-run."""
+import itertools
 import os
 import shutil
 import unittest
@@ -1173,6 +1174,44 @@ class ChipFuses(GuiTestCase):
 	def test_factory_fuses_of_atmega328p(self):
 		self.assertEqual(self.chip_window().get_fuses_cmd().split()[1::2],
 			['efuse:w:0xff:m', 'lfuse:w:0x62:m', 'hfuse:w:0xd9:m', 'lock:w:0xff:m'])
+
+	def test_every_chip_can_be_selected(self):
+		"without an error, and with the brown-out level of its datasheet"
+		window = self.chip_window(None)
+		get = window.builder.get_object
+		# table "BODLEVEL Fuse Coding" of the datasheets, for example 21-7 of
+		# ATtiny25/45/85 and 31-6 of ATmega640. Other values are reserved
+		levels = {'111': 'disabled', '110': '1.8V', '101': '2.7V', '100': '4.3V'}
+		# chips with BODEN, by BODLEVEL: table "Reset Characteristics"
+		low_and_high = {'ATmega8': ('4.0V', '2.6V'), 'ATmega128': ('4.0V', '2.6V'), 'ATtiny12': ('2.7V', '1.8V')}
+		without_clock = 0
+		chips = [row[0] for row in get('chip_store')]
+		self.assertEqual(len(chips), 33)
+		for chip in chips:
+			get('chip_combo').set_active_id(chip)
+			fuses = {get(prefix + str(bit)).get_label(): get(prefix + str(bit))
+					for prefix in ('ef', 'hf', 'lf') for bit in range(8)}
+			names = [name for name in ('BODEN', 'BODLEVEL', 'BODLEVEL2', 'BODLEVEL1', 'BODLEVEL0') if name in fuses]
+			for bits in itertools.product('10', repeat = len(names)):
+				bits = ''.join(bits)
+				if 'BODEN' in names:
+					expected = 'disabled' if bits[0] == '1' else low_and_high.get(chip, ('4.0V', '2.7V'))[int(bits[1])]
+				elif chip == 'ATmega162' and bits == '011':		# table 19
+					expected = '2.3V'
+				else:
+					expected = levels.get(bits.rjust(3, '1'), 'BOD setting not found!')
+				for name, bit in zip(names, bits):
+					fuses[name].set_active(bit == '0')
+				with self.subTest(chip = chip, fuses = names, bits = bits):
+					self.assertEqual(get('bod_detection_label').get_label().split(' (')[0], expected)
+			known = len(get('clock_store')) > 0
+			with self.subTest(chip = chip):
+				self.assertEqual(get('clock_combo').get_sensitive(), known)
+				self.assertEqual(get('clock_combo').get_tooltip_text() is None, known)
+			without_clock += not known
+		self.assertEqual(without_clock, 20)
+		self.assertEqual(harness.messages, [])
+		self.assertEqual(harness.callback_errors, [])
 
 	def type_fuses(self, window, **values):
 		for name, text in values.items():

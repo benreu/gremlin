@@ -60,9 +60,8 @@ class GUI:
 		self.window = self.builder.get_object('window1')
 		self.window.show_all()
 		
-		self.BOD0 = None
-		self.BOD1 = None
-		self.BOD2 = None
+		self.fuse_buttons = {}	# checkbuttons by the name of the fuse
+		self.BOD_buttons = []
 		self.CKSEL0 = None
 		self.CKSEL1 = None
 		self.CKSEL2 = None
@@ -114,13 +113,14 @@ class GUI:
 		self.reset_fusebits()
 		self.populate_fusebit_labels()
 		self.populate_clock_selections()
-		self.populate_BOD_detection()
+		self.get_BOD_setting()
 		self.load_main_cmd ()
 
 	def reset_fusebits (self):
 		"forget the previous chip, not every chip has the same fuse bytes"
 		self.fuse_bytes = []
-		self.BOD0 = self.BOD1 = self.BOD2 = None
+		self.fuse_buttons = {}
+		self.BOD_buttons = []
 		self.CKSEL0 = self.CKSEL1 = self.CKSEL2 = self.CKSEL3 = None
 		self.SUT0 = self.SUT1 = None
 		self.builder.get_object('bod_detection_label').set_label('')
@@ -146,6 +146,7 @@ class GUI:
 						if fbyte not in self.fuse_bytes:
 							self.fuse_bytes.append(fbyte)
 						cb = self.builder.get_object(prefix + fuse.get('bit'))
+						self.fuse_buttons[fuse.get('name')] = cb
 						cb.set_label(fuse.get('name'))
 						cb.set_tooltip_text(fuse.get('desc'))
 						cb.set_active(not int(fuse.get('default')))
@@ -163,6 +164,9 @@ class GUI:
 	def populate_clock_selections (self):
 		clock_store = self.builder.get_object('clock_store')
 		clock_store.clear()
+		clock_combo = self.builder.get_object('clock_combo')
+		clock_combo.set_sensitive(True)
+		clock_combo.set_tooltip_text(None)
 		try:
 			tree = xml.parse("AVR_fuses.xml")
 			rootElement = tree.getroot()
@@ -170,6 +174,11 @@ class GUI:
 			for chip in chips.findall("AVR"):
 				if chip.get('caption') == self.chip_id:
 					CKlist = chip.find('ClockSelection')
+					if CKlist is None:
+						clock_combo.set_sensitive(False)
+						clock_combo.set_tooltip_text("Gremlin does not know the clock settings of "
+								"this chip. Set the CKSEL and SUT fuses, see the datasheet")
+						break
 					widgets = CKlist.find('Widgets')
 					self.CKSEL0 = self.builder.get_object(widgets.get("CKSEL0widget"))
 					self.CKSEL1 = self.builder.get_object(widgets.get("CKSEL1widget"))
@@ -235,36 +244,6 @@ class GUI:
 		except Exception as e:
 			self.show_message ('Error in xml clock parsing: %s' % e)
 
-	def populate_BOD_detection (self):
-		level_text = 'BOD setting not found!'
-		try:
-			tree = xml.parse("AVR_fuses.xml")
-			rootElement = tree.getroot()
-			fuses=rootElement.find('AVR_Fuses')
-			for chip in fuses.findall("AVR"):
-				if chip.get('caption') == self.chip_id:
-					BODlist = chip.find('BrownOutDetection')
-					widgets = BODlist.find('Widgets')
-					self.BOD0 = self.builder.get_object(widgets.get("BOD0widget"))
-					self.BOD1 = self.builder.get_object(widgets.get("BOD1widget"))
-					self.BOD2 = self.builder.get_object(widgets.get("BOD2widget"))
-					for BOD in BODlist.findall('Setting'):
-						active = not self.BOD0.get_active()
-						if int(active) != int(BOD.get('Fuse1')):
-							continue
-						active = not self.BOD1.get_active()
-						if int(active) != int(BOD.get('Fuse2')):
-							continue
-						active = not self.BOD2.get_active()
-						if int(active) != int(BOD.get('Fuse3')):
-							continue
-						level_text = BOD.get('caption')
-						break
-					break
-			self.builder.get_object("bod_detection_label").set_label(level_text)
-		except Exception as e:
-			self.show_message ('Error in xml BOD parsing: %s' % e)
-
 	def get_BOD_setting(self):
 		level_text = 'BOD setting not found!'
 		try:
@@ -274,25 +253,23 @@ class GUI:
 			for chip in fuses.findall("AVR"):
 				if chip.get('caption') == self.chip_id:
 					BODlist = chip.find('BrownOutDetection')
+					self.BOD_buttons = [self.fuse_buttons[fuse.get('name')]
+										for fuse in BODlist.findall('Fuse')]
+					bits = [str(int(not cb.get_active())) for cb in self.BOD_buttons]
 					for BOD in BODlist.findall('Setting'):
-						active = not self.BOD0.get_active()
-						if int(active) != int(BOD.get('Fuse1')):
-							continue
-						active = not self.BOD1.get_active()
-						if int(active) != int(BOD.get('Fuse2')):
-							continue
-						active = not self.BOD2.get_active()
-						if int(active) != int(BOD.get('Fuse3')):
-							continue
-						level_text = BOD.get('caption')
-						break
+						# Fuse1 belongs to the first fuse in the list and so on,
+						# it is empty when the fuse does not matter
+						if all(BOD.get('Fuse%d' % number) in ('', bit)
+								for number, bit in enumerate(bits, 1)):
+							level_text = BOD.get('caption')
+							break
 					break
 			self.builder.get_object("bod_detection_label").set_label(level_text)
 		except Exception as e:
 			self.show_message ('Error in xml BOD parsing: %s' % e)
 
 	def fusebits_clicked (self, widget):
-		if widget in [self.BOD0, self.BOD1, self.BOD2]:
+		if widget in self.BOD_buttons:
 			self.get_BOD_setting()
 		if widget in [self.CKSEL0, self.CKSEL1, self.CKSEL2, self.CKSEL3, self.SUT0, self.SUT1]:
 			self.clock_is_changing = True
