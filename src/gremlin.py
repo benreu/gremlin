@@ -628,6 +628,8 @@ class GUI:
 		try:
 			with open(self.filename,"r") as f:
 				code = f.read()
+			if '\0' in code: # GTK would drop the rest of the text without an error
+				raise ValueError("%s is not UTF-8 text" % self.filename)
 		except Exception as e:
 			self.show_message (e)
 			# this window is empty, saving or compiling must not overwrite the file

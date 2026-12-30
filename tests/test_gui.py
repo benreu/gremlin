@@ -227,10 +227,10 @@ class MainWindow(GuiTestCase):
 		self.gui.load_code_from_file()
 		self.assertEqual([tuple(row) for row in self.get('function_store')], [('setup', 5)])
 
-	def open_unreadable_file(self):
-		"a window for a sketch in an old encoding, which cannot be opened"
-		path = os.path.join(harness.SANDBOX, 'latin1.ino')
-		content = '// 5 \xb5s\nvoid setup() {}\n'.encode('latin-1')
+	def open_unreadable_file(self, content = b'// 5 \xb5s\n', message = "can't decode"):
+		"a window for a sketch that is not UTF-8, which cannot be opened"
+		path = os.path.join(harness.SANDBOX, 'unreadable.ino')
+		harness.messages.clear()
 		with open(path, 'wb') as f:
 			f.write(content)
 		with mock.patch.object(gremlin.sys, 'argv', ['main.py', path]):
@@ -238,8 +238,9 @@ class MainWindow(GuiTestCase):
 		self.addCleanup(gui.window.destroy)
 		self.addCleanup(lambda: shutil.rmtree(gui.work_dir))
 		self.assertEqual(len(harness.messages), 1)
-		self.assertIn("can't decode", harness.messages[0])
-		return gui, path, content
+		self.assertIn(message, harness.messages[0])
+		self.assertEqual(gui.source_buffer.get_property('text'), '')
+		return gui, path
 
 	def test_undo_works_after_a_file_failed_to_open(self):
 		buffer_ = self.open_unreadable_file()[0].source_buffer
@@ -254,16 +255,20 @@ class MainWindow(GuiTestCase):
 		self.assertFalse(self.gui.source_buffer.can_undo())
 
 	def test_file_that_failed_to_open_is_not_overwritten(self):
-		gui, path, content = self.open_unreadable_file()
-		gui.source_buffer.insert_at_cursor('int a;')
-		gui.builder.get_object('arduino_combo').set_active(0)
-		for action in (gui.file_save, lambda: gui.compile_clicked(None)):
-			with mock.patch.object(gui, 'file_save_as') as file_save_as:
-				action()
-			file_save_as.assert_called_once_with()		# asks for a name
-			with open(path, 'rb') as f:
-				self.assertEqual(f.read(), content)
-		self.assertTrue(pump_until(lambda: not gui.running_windows))
+		cases = ((b'// 5 \xb5s\n', "can't decode"),
+				(b'v\0o\0i\0d\0', 'unreadable.ino is not UTF-8 text'))	# UTF-16
+		for content, message in cases:
+			with self.subTest(content = content):
+				gui, path = self.open_unreadable_file(content, message)
+				gui.source_buffer.insert_at_cursor('int a;')
+				gui.builder.get_object('arduino_combo').set_active(0)
+				for action in (gui.file_save, lambda: gui.compile_clicked(None)):
+					with mock.patch.object(gui, 'file_save_as') as file_save_as:
+						action()
+					file_save_as.assert_called_once_with()		# asks for a name
+					with open(path, 'rb') as f:
+						self.assertEqual(f.read(), content)
+				self.assertTrue(pump_until(lambda: not gui.running_windows))
 
 	def serial_monitor(self):
 		self.gui.com_port = harness.FAKE_PORT

@@ -30,7 +30,6 @@ there is a test marked `@known_bug('ID')`.
 | B20 | `custom.css` has no effect, GTK 3.20 renamed the selectors (`entry`, `textview`). | `custom.css` |
 | B22 | Examples open in place. Compiling saves the file, so changes to an example overwrite the original. | `gremlin.py:818` |
 | B24 | When the Arduino is unplugged while the serial monitor is open, the monitor stops without a message and stays open. | `serial_window.py:112` |
-| B25 | A file with zero bytes in it (UTF-16 text, for example) opens without an error, but only up to the first one. Saving or compiling then overwrites the file with that part. | `gremlin.py:637` |
 
 Editor details: search jumps to the next match with every letter typed.
 Replace cuts off text with non-ASCII characters. Replace all needs a selection.
