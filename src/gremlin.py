@@ -18,11 +18,10 @@ gi.require_version('Gtk', '3.0')
 gi.require_version('GtkSource', '3.0')
 gi.require_version('Vte', '2.91')
 from gi.repository import Gtk, Gio, Gdk, GtkSource, GObject, GLib, Vte
-import os, sys, subprocess, re, glob, shutil, threading
+import os, sys, subprocess, glob, shutil, tempfile, threading
 from multiprocessing import Queue, Process
 from queue import Empty
 from subprocess import Popen, PIPE, STDOUT
-from datetime import datetime
 import serial
 import parser, chip_utils, preferences
 
@@ -621,9 +620,7 @@ class GUI:
 	def check_work_dir(self):
 		if self.work_dir:
 			return
-		work_dir = '/tmp/inotool%s' % datetime.today()
-		self.work_dir = re.sub(" ", "_", work_dir)
-		os.mkdir(self.work_dir)
+		self.work_dir = tempfile.mkdtemp(prefix = 'gremlin-')
 		os.mkdir("%s/sketch" % self.work_dir)							#sketch.ino needs to be in folder of the same name
 		self.statusbar.pop(1)
 		self.statusbar.push(1, 'Init ...')

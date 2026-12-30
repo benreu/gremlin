@@ -224,6 +224,18 @@ class Menus(GuiTestCase):
 		self.assertEqual(self.gui.board_tag, 'arduino:avr:uno')
 		self.assertEqual(self.gui.exe, copy + '/arduino-cli')
 
+	def test_every_window_has_its_own_work_folder(self):
+		other = gremlin.GUI()
+		self.addCleanup(other.window.destroy)
+		self.addCleanup(shutil.rmtree, other.work_dir)
+		first = self.gui.work_dir
+		self.select_board()		# this makes a new folder
+		folders = [first, self.gui.work_dir, other.work_dir]
+		self.assertEqual(len(set(folders)), 3)
+		for folder in folders:
+			self.assertTrue(folder.startswith(harness.SANDBOX + '/gremlin-'), folder)
+		self.assertEqual([os.path.isdir(folder + '/sketch') for folder in folders], [False, True, True])
+
 	def test_preferences_wait_for_a_running_program(self):
 		self.select_board()
 		self.gui.compile_clicked(None)

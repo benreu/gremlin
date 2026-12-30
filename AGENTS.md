@@ -13,7 +13,7 @@ with `arduino-cli`, and reads and writes chips with `avrdude`.
 - Do not run `avrdude`, `arduino-cli upload` or `arduino-cli burn-bootloader`
   unless the user asks for that exact action. A wrong fuse can lock a chip.
 - The user may have Gremlin open and be programming a chip. Do not kill running
-  instances, and do not delete `/tmp/inotool*` folders you did not create.
+  instances, and do not delete `/tmp/gremlin-*` folders you did not create.
 - Fuse changes (`AVR_fuses.xml`, anything that builds `-U ?fuse:w:`) need a test
   and a datasheet reference.
 
@@ -64,7 +64,7 @@ There is no build step, linter or CI. Packages are listed in `README`.
 - **One process per main window.** New, Open and Recent start another
   `./src/main.py`. The chip window runs inside the main window's process, so
   quitting the main window ends it too.
-- **Work folder.** `check_work_dir()` creates `/tmp/inotool<date>/sketch/`.
+- **Work folder.** `check_work_dir()` creates `/tmp/gremlin-<random>/sketch/`.
   Selecting another board deletes and recreates it, which is why the board
   cannot be changed while a program runs. Chip window code must start every
   operation with `prepare()`, which picks up the current folder.
