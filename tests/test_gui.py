@@ -6,7 +6,7 @@ import unittest
 from unittest import mock
 
 import harness
-from gi.repository import Gdk, Gtk
+from gi.repository import Gdk, GLib, Gtk
 from harness import GuiTestCase, calls, pump_until
 import gremlin
 
@@ -270,6 +270,53 @@ class MainWindow(GuiTestCase):
 					with open(path, 'rb') as f:
 						self.assertEqual(f.read(), content)
 				self.assertTrue(pump_until(lambda: not gui.running_windows))
+
+	def test_example_is_saved_as_a_new_file(self):
+		folder = os.path.join(harness.TOOLS, 'examples', 'Basics')
+		example = os.path.join(folder, 'Blink.ino')
+		copy = os.path.join(harness.SANDBOX, 'sketches', 'Blink.ino')
+		os.mkdir(folder)
+		self.addCleanup(shutil.rmtree, folder)
+		with open(example, 'w') as f:
+			f.write('original')
+		with mock.patch.object(gremlin.sys, 'argv', ['main.py', example]):
+			gui = gremlin.GUI()
+		self.addCleanup(gui.window.destroy)
+		self.addCleanup(lambda: shutil.rmtree(gui.work_dir))
+		gui.builder.get_object('arduino_combo').set_active(0)
+		dialog = gui.builder.get_object('filechooserdialog2')
+
+		def read(path):
+			with open(path) as f:
+				return f.read()
+
+		def answer(response):
+			"answer the Save As dialog, and count how often it opens"
+			shown.append(dialog.get_current_name())
+			GLib.timeout_add(300, dialog.response, response)
+		shown = []
+		handler = dialog.connect('map', lambda dialog: answer(Gtk.ResponseType.CANCEL))
+		self.assertEqual(gui.window.get_title(), 'Blink.ino Gremlin')
+		gui.source_buffer.set_text('changed')
+		self.assertEqual(gui.window.get_title(), '*Blink.ino Gremlin')
+		gui.file_save()
+		gui.compile_clicked(None)
+		self.assertEqual(shown, ['Blink.ino', 'Blink.ino'])
+		self.assertTrue(gui.source_buffer.get_modified())
+		self.assertFalse(os.path.exists(copy))
+		self.assertTrue(pump_until(lambda: not gui.running_windows))
+
+		dialog.disconnect(handler)
+		dialog.connect('map', lambda dialog: answer(Gtk.ResponseType.ACCEPT))
+		gui.file_save()
+		self.addCleanup(os.remove, copy)
+		self.assertEqual(read(copy), 'changed')
+		gui.source_buffer.set_text('changed again')
+		gui.file_save()		# this is an ordinary file now
+		self.assertEqual(len(shown), 3)
+		self.assertEqual(read(copy), 'changed again')
+		self.assertEqual(read(example), 'original')
+		self.assertEqual(harness.messages, [])
 
 	def serial_monitor(self):
 		self.gui.com_port = harness.FAKE_PORT

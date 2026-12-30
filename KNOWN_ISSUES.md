@@ -24,7 +24,6 @@ there is a test marked `@known_bug('ID')`.
 
 | ID | Problem | Where |
 | --- | --- | --- |
-| B22 | Examples open in place. Compiling saves the file, so changes to an example overwrite the original. | `gremlin.py:818` |
 | B24 | When the Arduino is unplugged while the serial monitor is open, the monitor stops without a message and stays open. | `serial_window.py:112` |
 
 Editor details: search jumps to the next match with every letter typed.

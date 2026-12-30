@@ -54,6 +54,7 @@ class GUI:
 	com_port = None
 	serial_instance = None
 	uploading = False
+	is_example = False	# Save asks for a name, to keep the original
 	run_callback = None
 	board_tag = None
 	path = None
@@ -625,6 +626,8 @@ class GUI:
 			# this window is empty, saving or compiling must not overwrite the file
 			self.filename = "./untitled.gremlin"
 			return
+		examples = os.path.realpath(os.path.join(self.path, 'examples'))
+		self.is_example = os.path.realpath(self.filename).startswith(examples + '/')
 		self.source_buffer.begin_not_undoable_action()
 		self.source_buffer.set_text(code)
 		self.source_buffer.end_not_undoable_action()
@@ -634,7 +637,7 @@ class GUI:
 		self.window.set_title( "%s Gremlin" % final_name)
 
 	def file_save (self, menuitem = None):					#File > Save
-		if self.filename == ("./untitled.gremlin"):
+		if self.filename == ("./untitled.gremlin") or self.is_example:
 			self.file_save_as ()
 		else:
 			self.save_to_file()
@@ -650,12 +653,15 @@ class GUI:
 	def file_save_as (self, menuitem = None):
 		file_save_as = self.builder.get_object('filechooserdialog2')	#File > Save As
 		file_save_as.set_current_folder(self.folder_path)
-		if self.filename != "./untitled.gremlin" and os.path.exists(self.filename):
+		if self.is_example:
+			file_save_as.set_current_name(os.path.basename(self.filename))
+		elif self.filename != "./untitled.gremlin" and os.path.exists(self.filename):
 			file_save_as.select_filename(self.filename)
 		file_save_as.set_keep_above(True)
 		result = file_save_as.run()
 		if result == Gtk.ResponseType.ACCEPT:
 			self.filename = file_save_as.get_filename()
+			self.is_example = False
 			self.save_to_file()
 		file_save_as.hide()
 
