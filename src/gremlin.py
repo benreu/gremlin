@@ -625,13 +625,15 @@ class GUI:
 			self.builder.get_object('radiobutton2').set_active(True)
 		else:
 			self.builder.get_object('radiobutton1').set_active(True)
-		self.source_buffer.begin_not_undoable_action()
 		try:
 			with open(self.filename,"r") as f:
 				code = f.read()
 		except Exception as e:
 			self.show_message (e)
+			# this window is empty, saving or compiling must not overwrite the file
+			self.filename = "./untitled.gremlin"
 			return
+		self.source_buffer.begin_not_undoable_action()
 		self.source_buffer.set_text(code)
 		self.source_buffer.end_not_undoable_action()
 		self.source_buffer.set_modified(False)

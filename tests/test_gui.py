@@ -227,6 +227,44 @@ class MainWindow(GuiTestCase):
 		self.gui.load_code_from_file()
 		self.assertEqual([tuple(row) for row in self.get('function_store')], [('setup', 5)])
 
+	def open_unreadable_file(self):
+		"a window for a sketch in an old encoding, which cannot be opened"
+		path = os.path.join(harness.SANDBOX, 'latin1.ino')
+		content = '// 5 \xb5s\nvoid setup() {}\n'.encode('latin-1')
+		with open(path, 'wb') as f:
+			f.write(content)
+		with mock.patch.object(gremlin.sys, 'argv', ['main.py', path]):
+			gui = gremlin.GUI()
+		self.addCleanup(gui.window.destroy)
+		self.addCleanup(lambda: shutil.rmtree(gui.work_dir))
+		self.assertEqual(len(harness.messages), 1)
+		self.assertIn("can't decode", harness.messages[0])
+		return gui, path, content
+
+	def test_undo_works_after_a_file_failed_to_open(self):
+		buffer_ = self.open_unreadable_file()[0].source_buffer
+		self.assertFalse(buffer_.can_undo())
+		buffer_.insert_at_cursor('int a;')
+		self.assertTrue(buffer_.can_undo())
+		buffer_.undo()
+		self.assertEqual(buffer_.get_property('text'), '')
+
+	def test_opening_a_file_cannot_be_undone(self):
+		self.assertNotEqual(self.gui.source_buffer.get_property('text'), '')
+		self.assertFalse(self.gui.source_buffer.can_undo())
+
+	def test_file_that_failed_to_open_is_not_overwritten(self):
+		gui, path, content = self.open_unreadable_file()
+		gui.source_buffer.insert_at_cursor('int a;')
+		gui.builder.get_object('arduino_combo').set_active(0)
+		for action in (gui.file_save, lambda: gui.compile_clicked(None)):
+			with mock.patch.object(gui, 'file_save_as') as file_save_as:
+				action()
+			file_save_as.assert_called_once_with()		# asks for a name
+			with open(path, 'rb') as f:
+				self.assertEqual(f.read(), content)
+		self.assertTrue(pump_until(lambda: not gui.running_windows))
+
 	def serial_monitor(self):
 		self.gui.com_port = harness.FAKE_PORT
 		self.gui.serial_monitor_button_clicked(None)
