@@ -48,6 +48,9 @@ class SerialWindowGUI:
 		self.show_serial_monitor ()
 		self.window = self.builder.get_object('serial_window')
 		self.window.show_all()
+		# the visible part gets smaller when the message about the connection shows
+		adj = self.builder.get_object('scrolledwindow3').get_vadjustment()
+		adj.connect('notify::page-size', lambda *args: GLib.idle_add(self.scroll_to_bottom))
 
 	def present (self):
 		self.window.present()
@@ -100,17 +103,21 @@ class SerialWindowGUI:
 		self.close_port()
 		self.serial_buffer.set_text('')
 		self.builder.get_object('textview1').set_visible(False)
+		self.builder.get_object('connection_bar').set_visible(False)
 		
 	def connection_lost (self, error):
 		"the window stays open, to read and copy what was received"
 		self.halted = True
 		self.close_port()
 		self.builder.get_object('comboboxtext3').set_sensitive(False)
-		self.parent.show_message("Lost the connection to %s: %s\nTo connect again, close the "
-								"serial monitor and open it." % (self.com_port, error))
+		# not in a dialog, nothing can be copied while one is open
+		self.builder.get_object('connection_label').set_label(
+						"Lost the connection to %s: %s\nTo connect again, close this "
+						"window and open it again." % (self.com_port, error))
+		self.builder.get_object('connection_bar').set_visible(True)
 
 	def scroll_to_bottom (self):
-		if not self.timeout_id: # closed in the meantime
+		if self.parent.serial_instance != self: # closed in the meantime
 			return
 		if self.builder.get_object('checkbutton1').get_active() == True:
 			sw = self.builder.get_object('scrolledwindow3')
