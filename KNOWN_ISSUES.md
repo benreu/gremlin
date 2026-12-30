@@ -4,11 +4,18 @@ From a review of the whole code base on 2026-12-29. The problems that could dama
 a chip, the broken menu items and the Gremlin syntax converter are fixed, see the
 git history.
 
-The chip window was tried on an ATmega328P with an AVRISP mkII: info, reading
-and verifying everything, writing the flash, and writing the whole chip including
-the fuses it already had. Batch mode wrote four chips in a row there. Changing
-fuses, Erase, other chips, and a failed chip or closing the window during a batch
-were tested with fake tools only.
+The chip window was tried with an AVRISP mkII on three chips:
+
+- ATmega328P: info, reading and verifying everything, writing the flash, writing
+  the whole chip including the fuses it already had, and a batch of four chips.
+- ATmega644P: info, reading and verifying everything, writing the whole chip, a
+  batch of one chip, changing fuses (CKDIV8, EESAVE and the brown-out level),
+  Erase, and locking and unlocking.
+- ATtiny45: the same as the ATmega644P, writing the flash and the EEPROM
+  separately, and in a batch a write that fails and closing the window.
+
+Other chips and programmers and changing the clock source were tested with fake
+tools only.
 
 Issues were reproduced with fake tools unless marked *(from reading)*. **T** means
 there is a test marked `@known_bug('ID')`.
