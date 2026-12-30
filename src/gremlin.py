@@ -81,7 +81,6 @@ class GUI:
 		self.search_context = GtkSource.SearchContext.new(self.source_buffer, None)
 		self.search_settings = self.search_context.get_settings()
 		self.search_settings.set_wrap_around (True)
-		self.search_mark = Gtk.TextMark()
 
 		self.board_box = typed_combo.TypedCombo(self.builder.get_object('arduino_combo'))
 		self.window = self.builder.get_object('window')
@@ -119,8 +118,8 @@ class GUI:
 	def find_entry_search_changed (self, search_entry):
 		search_text = search_entry.get_text()
 		self.search_settings.set_search_text(search_text)
-		self.search_mark = self.source_buffer.get_insert()
-		self.search_forward ()
+		# stay at the selected match as long as it fits
+		self.search_forward (self.get_selection()[0])
 
 	def cut_activated (self, menuitem):
 		self.edit_focused_widget('cut-clipboard')
@@ -174,22 +173,23 @@ class GUI:
 	def find_forward_button_clicked (self, button):
 		self.search_forward ()
 
-	def search_forward (self):
-		search_iter = self.source_buffer.get_iter_at_mark (self.search_mark)
-		search_iter.forward_char()    #advance the search by one char
-		result = self.search_context.forward(search_iter)
+	def get_selection (self):
+		"start and end of the selected text, or the cursor twice"
+		cursor = self._get_iter_cursor(self.source_buffer)
+		return self.source_buffer.get_selection_bounds() or (cursor, cursor)
+
+	def search_forward (self, search_iter = None):
+		"select the first match after the selected text, or after search_iter"
+		result = self.search_context.forward(search_iter or self.get_selection()[1])
 		valid, start_iter, end_iter = result[0], result[1], result[2]
 		if valid == True:
-			self.source_buffer.move_mark(self.search_mark, end_iter)
 			self.source_buffer.select_range(start_iter, end_iter)
 			self.source_view.scroll_to_iter(end_iter, 0.1, True, 0.0, 0.5)
 
 	def find_backward_button_clicked (self, button):
-		search_iter = self.source_buffer.get_iter_at_mark (self.search_mark)
-		result = self.search_context.backward(search_iter)
+		result = self.search_context.backward(self.get_selection()[0])
 		valid, start_iter, end_iter = result[0], result[1], result[2]
 		if valid == True: 
-			self.source_buffer.move_mark(self.search_mark, start_iter)
 			self.source_buffer.select_range(start_iter, end_iter)
 			self.source_view.scroll_to_iter(start_iter, 0.1, True, 0.0, 0.5)
 
@@ -198,7 +198,8 @@ class GUI:
 		if len(result) == 2 :
 			start_iter, end_iter = result[0], result[1]
 			replace = self.builder.get_object('searchentry2').get_text()
-			self.source_buffer.move_mark(self.search_mark, end_iter)
+			# this does nothing if another text is selected. Otherwise the
+			# cursor is behind the new text, where the search goes on
 			self.search_context.replace(start_iter, end_iter, replace, -1)
 			self.search_forward()
 

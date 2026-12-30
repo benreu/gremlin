@@ -328,12 +328,51 @@ class MainWindow(GuiTestCase):
 				with self.subTest(replacement = replacement, button = button):
 					code.set_text('a temp b temp')
 					code.place_cursor(code.get_start_iter())
-					self.gui.search_mark = code.get_insert()
 					self.gui.search_forward()
 					self.get('searchentry2').set_text(replacement)
 					self.get(button).clicked()
 					self.assertEqual(code.get_property('text'), expected.replace('%s', replacement))
 		self.assertEqual(harness.callback_errors, [])
+
+	def test_search_selects_the_matches_in_order(self):
+		code = self.gui.source_buffer
+		entry = self.get('searchentry1')
+		selected = lambda: tuple(i.get_offset() for i in code.get_selection_bounds())
+		self.get('button16').get_parent().show()
+		self.gui.find_forward_button_clicked(None)		# nothing to search for
+		code.set_text('tea temp ten temp')
+		code.place_cursor(code.get_start_iter())
+
+		def type_letter(text):
+			entry.set_text(text)
+			entry.emit('search-changed')		# it waits a moment, and then does it again
+			return selected()
+		self.assertEqual([type_letter(text) for text in ('t', 'te', 'tem', 'temp', 'tempo', 'temp')],
+			[(0, 1), (0, 2), (4, 7), (4, 8), (4, 8), (4, 8)])
+		for action, expected in ((entry.activate, (13, 17)),
+								(lambda: self.gui.find_forward_button_clicked(None), (4, 8)),
+								(lambda: self.gui.find_backward_button_clicked(None), (13, 17)),
+								(lambda: self.gui.find_backward_button_clicked(None), (4, 8)),
+								# without a selection it starts at the cursor
+								(lambda: (code.place_cursor(code.get_iter_at_offset(13)), entry.activate()), (13, 17)),
+								# Find with a selected text stays there
+								(lambda: (type_letter('x'), self.gui.find_menuitem_activated(None), entry.emit('search-changed')), (13, 17))):
+			action()
+			self.assertEqual(selected(), expected)
+		self.assertEqual(entry.get_text(), 'temp')
+		self.assertEqual(harness.callback_errors, [])
+
+	def test_replace_goes_through_the_matches_in_order(self):
+		code = self.gui.source_buffer
+		self.gui.search_settings.set_search_text('a')
+		self.get('searchentry2').set_text('xa')
+		code.set_text('aaba')
+		code.select_range(code.get_iter_at_offset(0), code.get_iter_at_offset(1))
+		texts = []
+		for i in range(3):
+			self.get('button15').clicked()
+			texts.append(code.get_property('text'))
+		self.assertEqual(texts, ['xaaba', 'xaxaba', 'xaxabxa'])
 
 	def test_replace_all_needs_no_selection(self):
 		code = self.gui.source_buffer
