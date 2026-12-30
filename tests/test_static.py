@@ -1,6 +1,8 @@
-"""Checks on the .ui files and AVR_fuses.xml. Needs no display."""
+"""Checks on the .ui files, AVR_fuses.xml and run.sh. Needs no display."""
 import os
 import re
+import shutil
+import subprocess
 import tempfile
 import unittest
 import xml.etree.ElementTree as xml
@@ -45,6 +47,46 @@ class FindSketches(unittest.TestCase):
 				('b', folder + '/b.gremlin'),
 				('Pump', [('v2', [('timer', folder + '/Pump/v2/timer.gremlin')])])])
 			self.assertEqual(gremlin.find_sketches(folder + '/missing'), [])
+
+
+class RunScript(unittest.TestCase):
+	def setUp(self):
+		"a copy of run.sh that starts a fake main.py"
+		folder = tempfile.TemporaryDirectory()
+		self.addCleanup(folder.cleanup)
+		self.folder = os.path.realpath(folder.name)
+		self.app = os.path.join(self.folder, 'my gremlin')
+		self.home = os.path.join(self.folder, 'home')
+		os.makedirs(self.app + '/src')
+		os.mkdir(self.home)
+		shutil.copy(os.path.join(REPO, 'run.sh'), self.app)
+		with open(self.app + '/src/main.py', 'w') as f:
+			f.write('import os, sys\nprint(os.getcwd(), sys.argv[1:])\nsys.exit("an error")\n')
+
+	def run_script(self, cwd, *command):
+		with open(self.app + '/log.txt', 'w') as f:
+			f.write('the previous log\n')
+		result = subprocess.run(command, cwd = cwd, env = dict(os.environ, HOME = self.home),
+								stdout = subprocess.PIPE, stderr = subprocess.STDOUT, text = True)
+		self.assertEqual(result.stdout, '')
+		with open(self.app + '/log.txt') as f:
+			return f.read()
+
+	def test_run_script(self):
+		os.symlink(self.app + '/run.sh', self.folder + '/gremlin')
+		cases = (
+				(self.app, ['./run.sh'], []),
+				(self.app, ['bash', 'run.sh'], []),
+				(self.app, ['sh', 'run.sh'], []),
+				(self.app, ['./run.sh', ''], []),
+				(self.home, [self.app + '/run.sh'], []),
+				(self.home, ['../my gremlin/run.sh', 'x.ino'], [self.home + '/x.ino']),
+				(self.home, ['../gremlin', 'My  sketch/*.ino'], [self.home + '/My  sketch/*.ino']),
+				(self.home, [self.app + '/run.sh', '/a b/x.ino'], ['/a b/x.ino']))
+		for cwd, command, expected in cases:
+			with self.subTest(cwd = cwd, command = command):
+				self.assertEqual(self.run_script(cwd, *command), '%s %s\nan error\n' % (self.app, expected))
+		self.assertEqual(os.listdir(self.home), [])
 
 
 class FuseData(unittest.TestCase):

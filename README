@@ -45,7 +45,7 @@ To work without arduino-cli's own compiler you also need gcc-avr and avr-libc.
 Run
 ---
 
-   ./run.sh              writes its output to log.txt (Help > View log)
+   ./run.sh [file]       writes its output to log.txt (Help > View log)
    ./src/main.py [file]  from this folder
 
 
