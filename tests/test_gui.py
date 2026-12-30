@@ -541,6 +541,175 @@ class ChipWindow(GuiTestCase):
 		self.assertEqual(harness.messages, ['Success'])
 
 
+class BatchMode(GuiTestCase):
+	CHIP_PASSES = (0, 0)			# exit codes of detecting and writing it
+	CHIP_FAILS = (0, 1)
+	REMOVED = (1, 1, 1)
+
+	def batch_window(self, *exit_codes, chip = 'ATmega328P', eeprom = ':00000001FF'):
+		window = self.chip_window(chip)
+		window.builder.get_object('flash_buffer').set_text(':00000001FF')
+		window.builder.get_object('eeprom_buffer').set_text(eeprom)
+		window.builder.get_object('batch_mode_button').set_active(True)
+		harness.set_exit_code(*exit_codes or (*self.CHIP_PASSES, *self.REMOVED))
+		return window
+
+	def buttons(self, window):
+		get = window.builder.get_object
+		return (get('chip_write_button').get_label(), get('chip_read_button').get_sensitive(),
+					get('batch_mode_button').get_sensitive())
+
+	def start(self, window, writes = 1):
+		"click Write batch and wait for the start of this many writes"
+		window.builder.get_object('chip_write_button').clicked()
+		self.assertTrue(pump_until(lambda: len(calls(':w:')) == writes, 15000), calls())
+
+	def stop(self, window):
+		window.builder.get_object('chip_write_button').clicked()
+		self.assertTrue(pump_until(lambda: not self.gui.running_windows))
+
+	def test_buttons_in_each_mode(self):
+		window = self.chip_window()
+		self.assertEqual(self.buttons(window), ('_Write (F3)', True, True))
+		window = self.batch_window()
+		self.assertEqual(self.buttons(window), ('_Write batch (F3)', False, True))
+		self.start(window)
+		self.assertEqual(self.buttons(window), ('_Stop batch (F3)', False, False))
+		self.stop(window)
+		self.assertEqual(self.buttons(window), ('_Write batch (F3)', False, True))
+		window.builder.get_object('batch_mode_button').set_active(False)
+		self.assertEqual(self.buttons(window), ('_Write (F3)', True, True))
+
+	def test_only_successful_writes_are_counted(self):
+		window = self.batch_window(1, *self.CHIP_PASSES, *self.REMOVED, *self.CHIP_FAILS,
+									*self.REMOVED, *self.CHIP_PASSES, *self.REMOVED)
+		self.start(window, 3)
+		self.stop(window)
+		self.assertEqual(window.write_success_count, 2)
+		self.assertEqual(window.builder.get_object('write_success_count').get_label(), '2')
+		self.assertEqual(harness.messages + harness.callback_errors, [])
+
+	def test_batch_writes_the_same_as_a_single_write(self):
+		for chip, eeprom, memories in (
+				('ATmega328P', ':00000001FF', ['flash', 'eeprom', 'efuse', 'lfuse', 'hfuse', 'lock']),
+				('ATmega328P', '', ['flash', 'efuse', 'lfuse', 'hfuse', 'lock']),
+				('ATtiny12', '', ['flash', 'fuse', 'lock'])):
+			with self.subTest(chip = chip, eeprom = eeprom):
+				open(harness.CALLS, 'w').close()
+				window = self.batch_window(chip = chip, eeprom = eeprom)
+				self.start(window)
+				folder = window.work_dir
+				self.stop(window)
+				self.assertFalse(os.path.exists(folder))
+				window.builder.get_object('batch_mode_button').set_active(False)
+				harness.set_exit_code(0)
+				self.wait_for_exit(window.terminal, window.write_chip_project_clicked, None)
+				batch, single = [line[line.index(' -U '):] for line in calls(':w:')]
+				self.assertNotEqual(folder, window.work_dir)
+				self.assertEqual(batch.replace(folder, window.work_dir), single)
+				self.assertEqual([word.split(':')[0] for word in single.split() if ':' in word], memories)
+				self.assertIn('-c stk500v2 -P usb -p %s ' % chip, calls(':w:')[0])
+
+	def test_batch_asks_every_time(self):
+		window = self.batch_window()
+		harness.answers.append(False)
+		window.write_chip_project_clicked(None)
+		pump_until(calls, 500)
+		self.assertEqual(calls(), [])
+		self.assertEqual(self.buttons(window), ('_Write batch (F3)', False, True))
+		self.start(window)
+		self.stop(window)
+		harness.set_exit_code(*self.CHIP_PASSES, *self.REMOVED)
+		self.start(window, 2)
+		self.stop(window)
+		self.assertEqual(harness.questions, ['Write flash, EEPROM, fuses and lock bits to '
+			'every ATmega328P put in the socket?\nEach chip is erased first, including one '
+			'that is in the socket now.\n\nefuse 0xff\nlfuse 0x62\nhfuse 0xd9\nlock 0xff'] * 3)
+
+	def test_nothing_runs_with_missing_or_wrong_data(self):
+		for chip, name, text, message in (
+				(None, 'flash_buffer', ':00000001FF', 'Select a chip first'),
+				('ATmega328P', 'flash_buffer', '', 'The flash box is empty'),
+				('ATmega328P', 'lfuse_entry', '0x162', '0x162 is not between 0x00 and 0xff')):
+			with self.subTest(message = message):
+				window = self.batch_window(chip = chip)
+				window.builder.get_object(name).set_text(text)
+				window.write_chip_project_clicked(None)
+				self.assertEqual(harness.messages, [message])
+				self.assertEqual(self.buttons(window), ('_Write batch (F3)', False, True))
+		pump_until(calls, 500)
+		self.assertEqual(calls() + harness.questions, [])
+
+	def test_flash_and_eeprom_buttons_write_one_chip(self):
+		window = self.batch_window(0)
+		for operation in (window.write_flash_clicked, window.write_eeprom_clicked):
+			self.wait_for_exit(window.terminal, operation, None)
+		self.assertEqual(len(calls()), 2)
+		self.assertEqual(window.write_success_count, 2)
+		self.start(window, 3)
+		window.write_flash_clicked(None)
+		self.assertEqual(harness.messages[-1], 'Wait until avrdude has finished')
+		self.stop(window)
+
+	def test_stop_finishes_the_chip(self):
+		window = self.batch_window(0)
+		harness.set_delay(1)
+		self.start(window)
+		self.assertEqual(len(calls('finished')), 1)		# only the detection
+		self.stop(window)
+		self.assertEqual(calls()[-1], 'finished')
+		self.assertEqual((len(calls(':w:')), window.write_success_count), (1, 1))
+		self.assertEqual(harness.messages, [])
+
+	def test_closing_finishes_the_chip(self):
+		harness.set_delay(1)
+		window = self.batch_window(0)
+		self.start(window)
+		harness.answer_dialog('Close anyway')
+		window.window.close()
+		self.assertTrue(pump_until(lambda: not self.gui.running_windows))
+		self.assertEqual(len(calls('finished')), 1)
+		def log():
+			with open(window.work_dir + '/batch.log') as f:
+				return f.read()
+		self.assertTrue(pump_until(lambda: '"done"' in log()), log())
+		self.assertEqual(calls()[-1], 'finished')
+		count = len(calls())
+		pump_until(lambda: len(calls()) > count, 1500)
+		self.assertEqual(len(calls()), count)
+		self.assertEqual(harness.messages + harness.callback_errors, [])
+
+	def test_other_chip_window_does_not_change_the_batch(self):
+		window = self.batch_window()
+		self.start(window)
+		path = calls(':w:')[0].split('flash:w:')[1].split(':')[0]
+		other = self.chip_window()
+		other.builder.get_object('flash_buffer').set_text('something else')
+		window.builder.get_object('flash_buffer').set_text('edited')
+		harness.set_exit_code(1)
+		self.wait_for_exit(other.terminal, other.write_flash_clicked, None)
+		with open(path) as f:
+			self.assertEqual(f.read(), ':00000001FF')
+		self.stop(window)
+
+	def test_batch_that_breaks_off_is_reported(self):
+		window = self.batch_window()
+		with mock.patch.object(harness.chip_utils.sys, 'executable', '/missing/python'):
+			window.write_chip_project_clicked(None)
+			self.assertTrue(pump_until(lambda: harness.messages))
+		self.assertIn('/missing/python', harness.messages[0])
+		self.assertEqual(self.buttons(window), ('_Write batch (F3)', False, True))
+		# the script ends by itself when avrdude is not there
+		run = harness._real_run
+		with mock.patch.object(harness, '_real_run', lambda self, cmd, *args:
+								run(self, cmd.replace('tools/avrdude', 'tools/missing'), *args)):
+			window.write_chip_project_clicked(None)
+			self.assertTrue(pump_until(lambda: len(harness.messages) == 2))
+		self.assertEqual(harness.messages[1], 'Batch stopped! Check output.')
+		self.assertEqual(window.write_success_count, 0)
+		self.assertEqual(self.buttons(window), ('_Write batch (F3)', False, True))
+
+
 class ChipFuses(GuiTestCase):
 	def test_factory_fuses_of_atmega328p(self):
 		self.assertEqual(self.chip_window().get_fuses_cmd().split()[1::2],

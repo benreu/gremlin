@@ -30,6 +30,7 @@ FAKE_PORTS = [FAKE_PORT, '/dev/ttyS0', '/dev/ttyS1']
 os.environ['NO_AT_BRIDGE'] = '1'
 os.environ['GSETTINGS_BACKEND'] = 'memory'
 atexit.register(shutil.rmtree, SANDBOX, True)
+tempfile.tempdir = SANDBOX
 
 for name in ('src', 'custom.css', 'AVR_fuses.xml', 'untitled.gremlin'):
 	os.symlink(os.path.join(REPO, name), os.path.join(SANDBOX, name))
@@ -55,7 +56,10 @@ for tool in ('arduino-cli', 'avrdude'):
 				'esac; done\n'
 				'delay=$(cat "%s")\n'
 				'[ $delay = 0 ] || { sleep $delay; echo finished >> "%s"; }\n'
-				'exit $(cat "%s")\n' % (tool, CALLS, CALLS, DELAY, CALLS, EXIT_CODE))
+				# one exit code per call, the last one stays
+				'read code < "%s"\n'
+				'[ $(wc -l < "%s") = 1 ] || sed -i 1d "%s"\n'
+				'exit $code\n' % (tool, CALLS, CALLS, DELAY, CALLS, *[EXIT_CODE] * 3))
 	os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
 
 os.chdir(SANDBOX)
@@ -125,6 +129,10 @@ chip_utils.GUI.show_success = lambda self: messages.append('Success')
 
 _real_run = chip_utils.GUI.run
 def _safe_run(self, cmd, *args):
+	script, option, arguments = cmd.partition(' --avrdude /usr/bin/avrdude ')
+	if option and 'src/avr_batch.py' in script:
+		_real_run(self, '%s --avrdude %s/avrdude %s' % (script, TOOLS, arguments), *args)
+		return
 	program, arguments = cmd.split(None, 1)
 	if os.path.basename(program) != 'avrdude':
 		raise AssertionError('refusing to run %r' % cmd)
@@ -175,10 +183,11 @@ def has_handler(menuitem):
 					GObject.signal_lookup(name, menuitem), 0, None, None, None) for name in names)
 
 
-def set_exit_code(code):
-	"exit code of the fake arduino-cli and avrdude"
+def set_exit_code(*codes):
+	"""Exit code of the fake arduino-cli and avrdude. With several codes each
+	call uses the next one, and the last one is used from then on."""
 	with open(EXIT_CODE, 'w') as f:
-		f.write(str(code))
+		f.write(''.join('%s\n' % code for code in codes))
 
 
 def set_delay(seconds):

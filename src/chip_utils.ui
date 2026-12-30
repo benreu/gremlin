@@ -250,6 +250,21 @@
                                       </packing>
                                     </child>
                                     <child>
+                                      <object class="GtkToggleButton" id="batch_mode_button">
+                                        <property name="label" translatable="yes">Batch mode</property>
+                                        <property name="visible">True</property>
+                                        <property name="can-focus">True</property>
+                                        <property name="receives-default">True</property>
+                                        <property name="tooltip-text" translatable="yes">Write every chip that is put in the socket, until stopped</property>
+                                        <signal name="toggled" handler="batch_mode_toggled" swapped="no"/>
+                                      </object>
+                                      <packing>
+                                        <property name="expand">False</property>
+                                        <property name="fill">True</property>
+                                        <property name="position">2</property>
+                                      </packing>
+                                    </child>
+                                    <child>
                                       <object class="GtkCheckButton" id="verbose_checkbutton">
                                         <property name="label" translatable="yes">Verbose</property>
                                         <property name="visible">True</property>
@@ -261,7 +276,7 @@
                                       <packing>
                                         <property name="expand">False</property>
                                         <property name="fill">True</property>
-                                        <property name="position">2</property>
+                                        <property name="position">3</property>
                                       </packing>
                                     </child>
                                   </object>
@@ -305,7 +320,7 @@
                                     <property name="can-focus">False</property>
                                     <property name="orientation">vertical</property>
                                     <child>
-                                      <object class="GtkButton">
+                                      <object class="GtkButton" id="chip_read_button">
                                         <property name="label" translatable="yes">_Read</property>
                                         <property name="visible">True</property>
                                         <property name="can-focus">True</property>
@@ -320,7 +335,7 @@
                                       </packing>
                                     </child>
                                     <child>
-                                      <object class="GtkButton">
+                                      <object class="GtkButton" id="chip_write_button">
                                         <property name="label" translatable="yes">_Write (F3)</property>
                                         <property name="visible">True</property>
                                         <property name="can-focus">True</property>

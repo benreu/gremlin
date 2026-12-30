@@ -18,7 +18,12 @@
 from gi.repository import Gtk, GLib, Gdk, Vte
 import xml.etree.ElementTree as xml
 import configparser
+import json
 import os
+import shlex
+import shutil
+import sys
+import tempfile
 
 UI_FILE = "src/chip_utils.ui"
 
@@ -34,6 +39,7 @@ class GUI:
 	populating = False
 	clock_combo_changed = False
 	write_success_count = 0
+	batch_running = False
 	run_callback = None
 	confirmed_question = None
 	
@@ -437,35 +443,105 @@ class GUI:
 			self.show_message(e)
 
 	def write_chip_project_clicked (self, button):
+		if self.batch_running:
+			# Ctrl+C, the script finishes the chip it is writing first
+			self.terminal.feed_child(b'\x03')
+			return
 		if not self.prepare() or not self.apply_fuse_entries():
 			return
 		if not self.write_flash_to_temp_file ():
 			return
-		cmd = '%s -U flash:w:%s/flash.hex:a' % (self.main_cmd, self.work_dir)
 		# many projects do not use the EEPROM, avrdude fails on an empty file
 		has_eeprom = self.get_hexcode_fom_eeprom_buffer().strip() != ''
+		batch = self.builder.get_object('batch_mode_button').get_active()
+		if not self.confirm_write_chip (has_eeprom, batch):
+			return
+		if batch:
+			# A batch reads the files again for every chip. In the usual folder
+			# other chip windows overwrite them, and closing Gremlin deletes
+			# them while the last chip is still being written.
+			self.work_dir = tempfile.mkdtemp(prefix = 'gremlin-batch-')
+			self.write_flash_to_temp_file ()
+		cmd = ' -U flash:w:%s/flash.hex:a' % self.work_dir
 		if has_eeprom:
 			self.write_eeprom_to_temp_file ()
 			cmd += ' -U eeprom:w:%s/eeprom.hex:a' % self.work_dir
 		cmd += self.get_fuses_cmd ()
-		if self.confirm_write_chip (has_eeprom):
-			self.run(cmd, self.write_finished)
+		if batch:
+			self.start_batch(cmd)
+		else:
+			self.run(self.main_cmd + cmd, self.write_finished)
 
-	def confirm_write_chip (self, has_eeprom):
+	def confirm_write_chip (self, has_eeprom, batch):
 		"""Wrong fuses or lock bits can make a chip unusable. Ask only once
-		for the same settings, to write many chips in a row."""
+		for the same settings, to write many chips in a row. A batch always
+		asks, because it also writes the chips that are put in later."""
+		chips = self.chip_id
+		if batch:
+			chips = "every %s put in the socket" % self.chip_id
 		if has_eeprom:
-			question = "Write flash, EEPROM, fuses and lock bits to %s?\n" % self.chip_id
+			question = "Write flash, EEPROM, fuses and lock bits to %s?\n" % chips
 		else:
 			question = "Write flash, fuses and lock bits to %s?\n"\
-						"The EEPROM box is empty and will be skipped.\n" % self.chip_id
+						"The EEPROM box is empty and will be skipped.\n" % chips
+		if batch:
+			question += "Each chip is erased first, including one that is in "\
+						"the socket now.\n"
 		for memory, prefix, bits in self.get_fuse_memories():
 			question += "\n%s 0x%02x" % (memory, self.get_fuse_byte(prefix, bits))
+		if batch:
+			return self.ask(question, "Write batch")
 		if question != self.confirmed_question:
 			if not self.ask(question, "Write chip"):
 				return False
 			self.confirmed_question = question
 		return True
+
+	def batch_mode_toggled (self, button):
+		self.show_mode()
+
+	def show_mode (self):
+		"set the buttons that depend on the batch mode"
+		batch_mode_button = self.builder.get_object('batch_mode_button')
+		batch_mode = batch_mode_button.get_active()
+		label = '_Write (F3)'
+		if self.batch_running:
+			label = '_Stop batch (F3)'
+		elif batch_mode:
+			label = '_Write batch (F3)'
+		self.builder.get_object('chip_write_button').set_label(label)
+		self.builder.get_object('chip_read_button').set_sensitive(not batch_mode)
+		batch_mode_button.set_sensitive(not self.batch_running)
+
+	def start_batch (self, write_cmd):
+		"""write every chip that is put in the socket. The script takes the
+		same options as avrdude"""
+		script = os.path.abspath('src/avr_batch.py')
+		cmd = '%s %s --log %s/batch.log --avrdude %s%s' % (
+								shlex.quote(sys.executable), shlex.quote(script),
+								self.work_dir, self.main_cmd, write_cmd)
+		self.batch_running = True
+		self.show_mode()
+		self.run(cmd, self.batch_finished)
+
+	def batch_finished (self, status):
+		self.batch_running = False
+		self.show_mode()
+		self.add_to_write_count(self.count_passed_chips())
+		shutil.rmtree(self.work_dir)
+		# -1: the script did not start, run_started() has shown the reason
+		# 130: stopped by the user
+		if status != -1 and os.waitstatus_to_exitcode(status) not in (0, 130):
+			self.show_message ("Batch stopped! Check output.")
+
+	def count_passed_chips (self):
+		"successful writes in the log of the last batch"
+		try:
+			with open(self.work_dir + '/batch.log') as fp:
+				events = [json.loads(line) for line in fp]
+		except FileNotFoundError: # the script stopped before the first chip
+			return 0
+		return len([e for e in events if e['event'] == 'result' and e['ok']])
 
 	def read_chip_project_clicked (self, button):
 		if not self.prepare():
@@ -636,9 +712,12 @@ class GUI:
 		if result != 0:
 			self.show_message ("Write failed! Check output.")
 		else:
-			self.write_success_count += 1
-			self.builder.get_object('write_success_count').set_label(str(self.write_success_count))
+			self.add_to_write_count(1)
 			self.show_success()
+
+	def add_to_write_count (self, chips):
+		self.write_success_count += chips
+		self.builder.get_object('write_success_count').set_label(str(self.write_success_count))
 
 	def write_success_count_clicked (self, button):
 		self.write_success_count = 0
@@ -691,14 +770,14 @@ class GUI:
 		dialog.destroy()
 
 	def run (self, cmd, callback, keys = None):
-		"""Run avrdude in the terminal and call callback with its exit status,
+		"""Run cmd in the terminal and call callback with its exit status,
 		0 means success. keys are typed into the terminal."""
 		if self.builder.get_object('verbose_checkbutton').get_active():
 			print (cmd)
 		self.terminal.spawn_async(
 								Vte.PtyFlags.DEFAULT,
 								self.work_dir,
-								cmd.split(),
+								shlex.split(cmd),
 								[],
 								GLib.SpawnFlags.DEFAULT,
 								None,

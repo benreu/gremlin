@@ -22,16 +22,17 @@ with `arduino-cli`, and reads and writes chips with `avrdude`.
 Run from the repository root.
 
 ```sh
-xvfb-run -a python3 -m unittest discover -s tests     # everything, about 30 s
+xvfb-run -a python3 -m unittest discover -s tests     # everything, about 60 s
 
-# the same tests in parallel, about 10 s
+# the same tests in parallel, about 25 s
 (cd tests
-xvfb-run -a python3 -m unittest test_parser test_static &
+xvfb-run -a python3 -m unittest test_parser test_static test_batch &
 xvfb-run -a python3 -m unittest test_gui.MainWindow &
 xvfb-run -a python3 -m unittest test_gui.Menus &
 xvfb-run -a python3 -m unittest test_gui.Closing &
 xvfb-run -a python3 -m unittest test_gui.ChipWindow &
 xvfb-run -a python3 -m unittest test_gui.ChipFuses &
+xvfb-run -a python3 -m unittest test_gui.BatchMode &
 wait)
 
 ./src/main.py [file]                                  # the real app, see Safety
@@ -47,6 +48,7 @@ There is no build step, linter or CI. Packages are listed in `README`.
 | `src/gremlin.py` | Main window: editor, search, boards, ports, compile, upload |
 | `src/parser.py` | Gremlin syntax to Arduino C++ |
 | `src/chip_utils.py` | Chip window: flash, EEPROM, fuses, lock bits, `.gcp` files |
+| `src/avr_batch.py` | Script that writes every chip put in the socket, for batch mode |
 | `src/serial_window.py` | Serial monitor (receive only) |
 | `src/view_log.py` | Shows `log.txt`, which only `run.sh` writes |
 | `src/preferences.py` | Reads and writes `preferences.ini`, and the dialog for it |
@@ -68,6 +70,12 @@ There is no build step, linter or CI. Packages are listed in `README`.
   operation with `prepare()`, which picks up the current folder.
 - **Compile.** The buffer is converted (or copied, in Arduino mode) to
   `sketch/sketch.ino`, then `arduino-cli compile` runs in a VTE terminal.
+- **Batch mode.** The toggle in the chip window makes Write start
+  `avr_batch.py` in the terminal. The script finds chips by reading the signature
+  over and over, and passes the `-U` options of a single write to avrdude. Stop
+  sends Ctrl+C. The script catches that and SIGHUP (window closed), and finishes
+  the chip first. The files are in a `gremlin-batch-` folder of its own and not in
+  the work folder, which other chip windows overwrite and Quit deletes.
 - **Gremlin syntax.** Blocks start with `:` and are indented with tabs, see
   `README`. `parser.convert()` first hides comments and the contents of strings
   (`hide_text()`), joins statements that span several lines, then adds braces,

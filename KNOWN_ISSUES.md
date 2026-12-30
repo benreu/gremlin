@@ -6,8 +6,9 @@ git history.
 
 The chip window was tried on an ATmega328P with an AVRISP mkII: info, reading
 and verifying everything, writing the flash, and writing the whole chip including
-the fuses it already had. Changing fuses, Erase and other chips were tested with
-fake tools only.
+the fuses it already had. Batch mode wrote four chips in a row there. Changing
+fuses, Erase, other chips, and a failed chip or closing the window during a batch
+were tested with fake tools only.
 
 Issues were reproduced with fake tools unless marked *(from reading)*. **T** means
 there is a test marked `@known_bug('ID')`.
